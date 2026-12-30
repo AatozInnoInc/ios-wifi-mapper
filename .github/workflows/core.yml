@@ -1,0 +1,17 @@
+name: Core
+
+# The platform-independent package (geometry, heatmaps, propagation, recommendations, exporters) on Linux.
+# Cheap and fast, so it runs on every push and pull request.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test WiFiMapperCore
+        run: swift test --package-path Packages/WiFiMapperCore
