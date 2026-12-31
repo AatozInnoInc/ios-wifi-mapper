@@ -61,6 +61,10 @@ struct PlanOverlay {
     var selectedSample: UUID?
     /// Points tapped during image calibration.
     var markers: [PlanPoint] = []
+    /// Where readings were taken while looking for a device.
+    var visited: [PlanPoint] = []
+    /// Where that device probably is, and how far out that could be (metres).
+    var target: (point: PlanPoint, radius: Double)?
 }
 
 /// Maps plan metres to view points: rotate about the content centre, scale to fit, then zoom and pan.
@@ -313,6 +317,19 @@ struct FloorPlanCanvas: View {
             let c = t.view(m)
             context.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(.yellow))
             context.draw(Text(i == 0 ? "A" : "B").font(.system(size: 10, weight: .bold)), at: CGPoint(x: c.x, y: c.y - 14))
+        }
+
+        for v in overlay.visited {
+            let c = t.view(v)
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: .color(Theme.cyan))
+        }
+        if let target = overlay.target {
+            let c = t.view(target.point), r = target.radius * t.scale
+            let ring = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            context.fill(ring, with: .color(Theme.pink.opacity(0.22)))
+            context.stroke(ring, with: .color(Theme.pink), lineWidth: 2)
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(Theme.pink))
+            context.stroke(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(.white), lineWidth: 2)
         }
 
         if let you = overlay.you {

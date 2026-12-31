@@ -22,6 +22,11 @@ struct DevicesView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    NavigationLink {
+                        FindTargetView(bluetooth: bluetooth, wifi: wifi, hosts: scanner.hosts)
+                    } label: {
+                        Label("Find a Device", systemImage: "scope")
+                    }
                 }
                 switch source {
                 case .network: NetworkDevices(scanner: scanner)
@@ -69,7 +74,13 @@ private struct NearbyRadios: View {
                     }
                 }
             } else {
-                ForEach(model.heard) { HeardRow(heard: $0) }
+                ForEach(model.heard) { h in
+                    if Finder.canFollow(h.emitter.kind) {
+                        NavigationLink { FindView(h.emitter) } label: { HeardRow(heard: h) }
+                    } else {
+                        HeardRow(heard: h)
+                    }
+                }
             }
         } header: {
             Text(model.heard.isEmpty ? "Nearby" : "\(model.heard.count) nearby")

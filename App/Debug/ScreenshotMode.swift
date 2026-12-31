@@ -55,6 +55,11 @@ struct ScreenshotRoot: View {
         case "devices": RootView(tab: .devices)
         case "bluetooth": RootView(tab: .devices, devices: .bluetooth)
         case "wifi": RootView(tab: .devices, devices: .wifi)
+        case "find": NavigationStack { FindView(SampleData.sightings[0].emitter, on: floor) }
+        case "target":
+            NavigationStack {
+                FindTargetView(bluetooth: .bluetooth(), wifi: .wifi(), hosts: SampleData.hosts, query: "02:00:00:12:34:58")
+            }
         #if os(macOS)
         case "settings": SettingsView()
         case "survey":

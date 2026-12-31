@@ -1,6 +1,6 @@
 # Glowfield
 
-A native app for iPhone, iPad and Mac that maps a building's Wi-Fi. A Find mode for tracking down wireless devices is on the way. It works in three steps:
+A native app for iPhone, iPad and Mac that maps a building's Wi-Fi and helps you track down a wireless device by its signal. Mapping works in three steps:
 
 - Walk through the building with the camera. A LiDAR iPhone or iPad scans a 3D model and floor plan as you go. Other devices trace the outline by tapping corners, or use an imported floor-plan image. The Mac works from an image, or from a project scanned on an iPhone or iPad.
 - Choose **Test Here** to log Wi-Fi telemetry at that spot:

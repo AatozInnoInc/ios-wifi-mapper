@@ -121,15 +121,38 @@ enum SampleData {
         .init(name: "Office-Printer.example", isBack: true, time: ScreenshotMode.now.addingTimeInterval(-95)),
     ]
 
-    static let sightings: [Sighting] = [
+    static let sightings: [Sighting] = bluetooth + accessPoints
+
+    private static let bluetooth: [Sighting] = [
         Sighting(Emitter(kind: .bluetoothLE, platformID: "1", name: "Bedroom Lamp"), rssi: -48),
         Sighting(Emitter(kind: .bluetoothLE, platformID: "2", name: "Kitchen Scale", manufacturerData: Data([0x59, 0x00])), rssi: -63),
         Sighting(Emitter(kind: .bluetoothLE, platformID: "3", manufacturerData: Data([0x0D, 0x00])), rssi: -71),
         Sighting(Emitter(kind: .bluetoothLE, platformID: "4", name: "Garden Sensor"), rssi: -88),
-        Sighting(Emitter(kind: .wifiAccessPoint, platformID: "5", address: HardwareAddress(bssid), name: ssid), rssi: -52, channel: 36),
-        Sighting(Emitter(kind: .wifiAccessPoint, platformID: "6", address: HardwareAddress("02:00:00:12:34:57"), name: ssid), rssi: -67, channel: 149),
-        Sighting(Emitter(kind: .wifiAccessPoint, platformID: "7", address: HardwareAddress("02:00:00:65:43:21"), name: "Oak Cottage"), rssi: -84, channel: 11),
     ]
+
+    private static var accessPoints: [Sighting] {
+        let all = [
+            Sighting(Emitter(kind: .wifiAccessPoint, platformID: "5", address: HardwareAddress(bssid), name: ssid), rssi: -52, channel: 36),
+            Sighting(Emitter(kind: .wifiAccessPoint, platformID: "6", address: HardwareAddress("02:00:00:12:34:57"), name: ssid), rssi: -67, channel: 149),
+            Sighting(Emitter(kind: .wifiAccessPoint, platformID: "7", address: HardwareAddress("02:00:00:65:43:21"), name: "Oak Cottage"), rssi: -84, channel: 11),
+        ]
+        #if os(macOS)
+        return all
+        #else
+        return [all[0]] // Only ever the one it has joined.
+        #endif
+    }
+
+    /// A walk through every room, for a device in the bedroom.
+    static func walk(to emitter: Emitter) -> [EmitterObservation] {
+        let lamp = PlanPoint(8.6, 6.4)
+        let path: [PlanPoint] = [[1.5, 1.5], [3, 3.5], [5, 2], [7.5, 2], [9.5, 1.5], [6.6, 4.8], [7.4, 8], [10, 8.2], [10.2, 5.2], [8, 5.6]]
+        return path.enumerated().map { i, p in
+            let distance = max(p.distance(to: lamp), 0.5)
+            return EmitterObservation(emitterID: emitter.id, rssi: Int((-50 - 24 * log10(distance) + wobble(i)).rounded()),
+                                      timestamp: ScreenshotMode.now.addingTimeInterval(Double(i)), position: WorldPoint(p.x, 1.2, p.y))
+        }
+    }
 
     static let services: [DeviceScanner.Service] = [
         .init(name: "Living Room TV", type: "_googlecast._tcp"),

@@ -229,7 +229,7 @@ private let tiAddress = HardwareAddress("00:AA:FD:12:34:56")!
 
         let estimate = try #require(session.estimate())
         #expect(estimate.position.distance(to: emitter) < 1)
-        #expect(estimate.uncertainty >= session.cellSize && estimate.uncertainty <= 6)
+        #expect(estimate.uncertainty >= FindSession.bestCase && estimate.uncertainty <= 6)
         #expect(session.samples.count < path.count) // averaged per square
     }
 

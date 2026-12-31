@@ -68,6 +68,7 @@
 
 - **Rules:** never show a Bluetooth LE UUID as a hardware address, and never suggest the app can hear a radio it can't. Network devices have no signal to follow, so they get offline and online alerts instead.
 - **Hardware addresses of network devices:** Mac only. Answers on Apple's developer forums say iOS 27 keeps them hidden whatever entitlement an app has, so the iPhone app doesn't ask for Topology Observation. On macOS 27, `NeighbourTable` gets them only with that entitlement, which the Mac app doesn't have yet. Until then it lists devices without them.
+- **Finding:** `Finder` follows one device and feeds `FindSession`. Every reading drives the meter. Readings with a position (the AR camera, or a tap on a plan) also feed the location estimate, whose ring is never drawn tighter than 1.5 m. iPhone and iPad can follow Bluetooth LE only; a Mac can follow Wi-Fi and connected classic Bluetooth too.
 - **Structure:** each source is a `RadioScanner` that listens only while something reads its stream. `RadioModel` collects what they hear in an `EmitterCatalog` and refreshes the screen twice a second.
 
 ## ADR-7: Builds and secrets live outside this public repo
