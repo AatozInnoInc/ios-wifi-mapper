@@ -56,15 +56,16 @@ struct FindView: View {
     @ViewBuilder
     private var whereItIs: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Where it is").font(.headline).foregroundStyle(.white)
-                Spacer()
-                if !plans.isEmpty {
-                    Picker("Floor plan", selection: $floor) {
-                        Text("No plan").tag(FloorRecord?.none)
-                        ForEach(plans) { Text(name(of: $0)).tag(Optional($0)) }
-                    }
-                    .labelsHidden()
+            // Side by side when the floor's name fits on one line, otherwise below.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    heading
+                    Spacer()
+                    floorPicker.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    heading
+                    floorPicker
                 }
             }
             #if os(iOS)
@@ -88,6 +89,19 @@ struct FindView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .neonCard()
+    }
+
+    private var heading: some View { Text("Where it is").font(.headline).foregroundStyle(.white) }
+
+    @ViewBuilder
+    private var floorPicker: some View {
+        if !plans.isEmpty {
+            Picker("Floor plan", selection: $floor) {
+                Text("No plan").tag(FloorRecord?.none)
+                ForEach(plans) { Text(name(of: $0)).tag(Optional($0)) }
+            }
+            .labelsHidden()
+        }
     }
 
     private var plans: [FloorRecord] { floors.filter { $0.planKind != .none } }

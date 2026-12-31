@@ -23,6 +23,13 @@ extension View {
         background(Theme.background.ignoresSafeArea())
             .environment(\.colorScheme, .dark)
             .tint(Theme.pink)
+            #if os(iOS)
+            // The bar isn't part of this view, so it would keep the system's light look: a black title on violet. It only
+            // takes a color scheme while its background shows. A Mac's title bar adapts by itself.
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(Theme.ink, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            #endif
     }
 
     func neonCard() -> some View {
