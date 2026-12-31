@@ -19,6 +19,11 @@ enum Theme {
 }
 
 extension View {
+    /// The main button of a screen. The accent color is light in dark mode, so rows can be read; white on it can't.
+    func prominent() -> some View {
+        buttonStyle(.borderedProminent).tint(Color(.buttonFill))
+    }
+
     func synthwave() -> some View {
         background(Theme.background.ignoresSafeArea())
             .environment(\.colorScheme, .dark)

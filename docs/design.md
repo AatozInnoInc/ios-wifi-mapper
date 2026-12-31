@@ -21,7 +21,7 @@ iOS has no public API that gives a third-party app Wi-Fi RSSI:
 Apps that show real dBm, such as nOversight and WiFi Prober, use the Shortcuts **"Get Network Details"** action (iOS 17+). It returns RSSI, noise, channel, TX/RX rate, Wi-Fi standard and BSSID. Other apps, such as CoverageKit, *estimate* signal from latency. iWifi doesn't say which method it uses.
 
 We do both, behind one `SignalProvider` interface:
-- **Measured:** a companion Shortcut reads Get Network Details and passes the values to our App Intent.
+- **Measured:** a shortcut that comes with the app reads Get Network Details and passes the values to our App Intent.
 - **Estimated:** bars derived from gateway latency, jitter and throughput, always labelled "est." with no dBm number shown.
 
 The Phase 0 spike checks that the Shortcut still returns these fields on the current iOS before anything is built on top of it.
@@ -57,7 +57,7 @@ ios-wifi-mapper/
 - **Info.plist:**
   - Usage strings: `NSCameraUsageDescription`, `NSLocationWhenInUseUsageDescription` (required for SSID/BSSID), `NSLocalNetworkUsageDescription`.
   - `NSBonjourServices`; `LSApplicationQueriesSchemes: [shortcuts]`.
-  - URL scheme `glowfield`; `UIRequiredDeviceCapabilities: [arkit]`.
+  - `UIRequiredDeviceCapabilities: [arkit]`.
 - **No third-party Swift dependencies.** XcodeGen is installed only on the CI runner (`brew install xcodegen`).
 
 ## Feature design
@@ -65,13 +65,11 @@ ios-wifi-mapper/
 ### Signal (Services/Signal + Core/Signal)
 - `protocol SignalProvider { func reading() async throws -> SignalReading }`.
   - `SignalReading` fields: rssi, noise, snr, channel, band, txRate, rxRate, standard, bssid, ssid, `source: .measured/.estimated`.
-- **ShortcutsSignalProvider** has two triggers:
-  - **Tap "Measure":** the app opens `shortcuts://x-callback-url/run-shortcut?name=Glowfield%20Reading&x-success=glowfield://reading`. The shortcut runs Get Network Details, then our `LogWiFiReadingIntent`, then returns to the app. ARKit relocalizes after the short interruption.
-  - **Hands-free:** the same shortcut is bound to Back Tap or the Action Button, so the app never leaves the foreground.
-  - Both paths deliver through `LogWiFiReadingIntent: AppIntent` (`openAppWhenRun = false`) to a `SignalBridge` actor. The survey session awaits that actor with a timeout.
+- **Glowfield Signal shortcut:** starts when the app opens and loops in the background, so the app never leaves the screen (`shortcut.md`).
+  - Each round delivers through `SendWiFiSignalIntent: AppIntent` (`openAppWhenRun = false`) to `SignalBridge`. The survey session awaits it with a timeout.
 - **EstimatedSignalProvider:** grades from gateway RTT, jitter and throughput. Shows bars only, labelled "est."
 - **Core `SignalGrade`:** maps dBm to bars and a label, with configurable thresholds. Defaults: ≥-55 Excellent (4), ≥-67 Good (3), ≥-75 Fair (2), ≥-85 Weak (1), else none. Also maps channel to band (2.4/5/6 GHz) and computes SNR quality.
-- **Onboarding:** an iCloud share link installs the companion Shortcut, plus manual build steps as a fallback. Shortcuts can't be authored on Linux, so it is built once on device and the link is embedded in the app. A setup check confirms a reading arrives.
+- **Onboarding:** one button adds the signed shortcut, then the person turns on its automation. The same screen shows the reading when it arrives.
 
 ### Speed test (Services/SpeedTest + Core/SpeedTest)
 - `protocol SpeedTestProvider`; the default is `CloudflareSpeedTest`. Endpoints, isolated in one file because they're undocumented:
@@ -201,7 +199,7 @@ Added after v1. The platform limits are in `architecture.md`, ADR-6.
   - DXF/SVG golden files.
 - **App:** `xcodebuild test` on an iOS simulator covers view models, persistence round-trips, and the speed-test parser against a stubbed `URLProtocol`.
 - **Device end-to-end (TestFlight build, LiDAR iPhone):**
-  1. Install the Shortcut; the setup check shows a measured dBm.
+  1. Settings › Live Signal: add the shortcut and turn on its automation. The screen shows a measured dBm.
   2. Scan two adjacent rooms in one session and check the merged 2D blueprint against tape-measured wall lengths (target within about 5%).
   3. Take 10 or more samples while walking away from the router. dBm should fall and markers should change color.
   4. Mark the router and confirm the heatmap, room grades and recommendations appear.

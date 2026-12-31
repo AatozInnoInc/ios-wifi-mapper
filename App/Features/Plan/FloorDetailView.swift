@@ -307,7 +307,7 @@ struct FloorDetailView: View {
                 #if os(macOS)
                 Text("No measured signal readings yet.").font(.caption).foregroundStyle(.secondary)
                 #else
-                Text("No measured signal readings. Set up the Shortcut in Settings to record dBm.")
+                Text("No measured signal readings. Set up live signal in Settings to record dBm.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 #endif

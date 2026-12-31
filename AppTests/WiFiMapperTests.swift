@@ -65,14 +65,32 @@ final class SignalBridgeTests: XCTestCase {
         XCTAssertNil(r)
     }
 
+    /// The shortcut goes round while the app is open. A newer run, or leaving the app, ends it.
+    func testShortcutKeepsGoingOnlyWhileWanted() async {
+        let bridge = SignalBridge()
+        XCTAssertEqual(bridge.pause(run: "1", isOpen: true), 3, "Nobody is looking at the signal")
+        let waiting = Task { await bridge.next(timeout: .seconds(2)) }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(bridge.pause(run: "1", isOpen: true), 1, "A test is waiting for a reading")
+        bridge.deliver(SignalReading(source: .measured, rssi: -61))
+        _ = await waiting.value
+
+        let screen = Task { await bridge.watch() }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(bridge.pause(run: "1", isOpen: true), 1, "A screen shows the signal")
+        screen.cancel()
+        await screen.value
+        XCTAssertEqual(bridge.pause(run: "1", isOpen: true), 3, "That screen has gone")
+
+        XCTAssertNotNil(bridge.pause(run: "2", isOpen: true))
+        XCTAssertNil(bridge.pause(run: "1", isOpen: true), "The older run gives way")
+        XCTAssertNil(bridge.pause(run: "2", isOpen: false), "The app isn't open")
+    }
+
     #if os(iOS)
-    func testShortcutURL() throws {
-        let url = try XCTUnwrap(ShortcutRunner.runURL(name: "Glowfield Reading"))
-        let c = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
-        XCTAssertEqual(c.scheme, "shortcuts")
-        XCTAssertEqual(c.host, "x-callback-url")
-        XCTAssertEqual(c.queryItems?.first { $0.name == "name" }?.value, "Glowfield Reading")
-        XCTAssertEqual(c.queryItems?.first { $0.name == "x-success" }?.value, "glowfield://shortcut-done")
+    func testTheShortcutComesWithTheApp() throws {
+        let data = try Data(contentsOf: XCTUnwrap(ShortcutFile.url))
+        XCTAssertEqual(String(decoding: data.prefix(4), as: UTF8.self), "AEA1", "Apple's signed format")
     }
     #endif
 }

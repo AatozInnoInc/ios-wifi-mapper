@@ -162,7 +162,7 @@ struct ManualSurveyView: View {
                             Label(progress == nil ? "Test Here" : "Testing…", systemImage: "wifi")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .prominent()
                         .disabled(here == nil || progress != nil || !network.isWiFi)
                     }
                 }
@@ -195,7 +195,7 @@ struct ManualSurveyView: View {
             #if os(macOS)
             message = "This Mac isn't hearing a Wi-Fi network; bars are estimated."
             #else
-            message = "No reading from the Shortcut; bars are estimated."
+            message = "No live signal, so bars are estimated. Check Settings › Live Signal."
             #endif
         }
         self.here = nil

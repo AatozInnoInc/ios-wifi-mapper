@@ -21,7 +21,7 @@ A native app for iPhone, iPad and Mac that maps a building's Wi-Fi and helps you
 | `App/Debug/` | Sample data and screenshot support, in Debug builds only. |
 | `AppTests/` | XCTest suite, run on the simulator and on the Mac. |
 | `project.yml` | XcodeGen spec; the Xcode project is generated from it and not committed. |
-| `docs/` | `handoff.md` (status and next steps), `design.md` (full v1 design), `architecture.md` (decisions as built), `shortcut.md` (the companion Shortcut). |
+| `docs/` | `handoff.md` (status and next steps), `design.md` (full v1 design), `architecture.md` (decisions as built), `shortcut.md` (the Glowfield Signal shortcut). |
 
 ## Develop
 

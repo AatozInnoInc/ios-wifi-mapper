@@ -24,7 +24,7 @@ final class Finder {
     @ObservationIgnored var position: () -> WorldPoint? = { nil }
 
     /// Whether this platform gives a steady enough signal from this kind of radio to walk by. iPhone and iPad only learn
-    /// the level of the access point they've joined, and only each time the Shortcut runs.
+    /// the level of the access point they've joined, and only once live signal is set up.
     static func canFollow(_ kind: RadioKind) -> Bool {
         #if os(macOS)
         [.bluetoothLE, .bluetoothClassic, .wifiAccessPoint].contains(kind)

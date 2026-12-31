@@ -47,7 +47,6 @@ struct SignalView: View {
     @State private var address: WiFiAddress?
     @State private var routerRTTs: [RTTPoint] = []
     @State private var progress: SpeedTestProgress?
-    @State private var reading = false
     @State private var message: String?
     @State private var location = LocationPermission()
     private let measurement = MeasurementService()
@@ -59,12 +58,11 @@ struct SignalView: View {
 
                 Section {
                     #if os(iOS)
-                    Button {
-                        Task { await readSignal() }
-                    } label: {
-                        Label(reading ? "Waiting for the Shortcut…" : "Read Signal", systemImage: "antenna.radiowaves.left.and.right")
+                    if !settings.hasLiveSignal {
+                        NavigationLink { LiveSignalView() } label: {
+                            Label("Set Up Live Signal", systemImage: "antenna.radiowaves.left.and.right")
+                        }
                     }
-                    .disabled(reading || !settings.readsSignal)
                     #endif
                     Button {
                         Task { await runSpeedTest() }
@@ -159,6 +157,8 @@ struct SignalView: View {
             .task { await pingLoop() }
             #if os(macOS)
             .task { await followSignal() }
+            #else
+            .task { await bridge.watch() }
             #endif
             .onChange(of: location.isGranted) { Task { await refreshNetwork() } }
             .refreshable { await refreshNetwork() }
@@ -192,7 +192,8 @@ struct SignalView: View {
         #if os(macOS)
         "This Mac isn't connected to a Wi-Fi network."
         #else
-        settings.readsSignal ? "Tap Read Signal, or run the Shortcut." : "Set up the Shortcut in Settings to see signal strength in dBm."
+        settings.hasLiveSignal ? "Waiting for the Glowfield Signal shortcut. If nothing arrives, close Glowfield and open it again."
+            : "Set up live signal to see its strength in dBm."
         #endif
     }
 
@@ -222,16 +223,6 @@ struct SignalView: View {
         while !Task.isCancelled {
             if let r = MacSignal.read() { bridge.deliver(r) }
             try? await Task.sleep(for: .seconds(1))
-        }
-    }
-    #else
-    private func readSignal() async {
-        reading = true
-        defer { reading = false }
-        switch await measurement.readSignal() {
-        case .measured: message = nil
-        case .noReading: message = "No reading arrived. Check that the Shortcut is installed and named “\(settings.shortcutName)”."
-        case .notRequested: break
         }
     }
     #endif

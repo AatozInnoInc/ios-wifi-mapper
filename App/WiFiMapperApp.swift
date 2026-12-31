@@ -13,17 +13,6 @@ struct WiFiMapperApp: App {
                 .environment(settings)
                 .environment(network)
                 .environment(SignalBridge.shared)
-                #if os(iOS)
-                .onOpenURL { url in
-                    // glowfield://reading?rssi=-61&noise=-92… from a Shortcut's "Open URL" step.
-                    // glowfield://shortcut-done is just the x-callback return trip; the reading
-                    // itself arrives through the App Intent.
-                    guard url.scheme == "glowfield", url.host() == "reading",
-                          let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery,
-                          let reading = ShortcutPayload.parse(query) else { return }
-                    SignalBridge.shared.deliver(reading)
-                }
-                #endif
                 .task { network.start() }
         }
         .modelContainer(for: [ProjectRecord.self, FloorRecord.self, SurveyRecord.self], inMemory: usesSampleData)

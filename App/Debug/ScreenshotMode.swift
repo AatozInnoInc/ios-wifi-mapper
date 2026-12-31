@@ -7,7 +7,9 @@ import WiFiMapperCore
 /// on sample data, held in memory, and touches neither the network nor saved projects, so a picture never shows a
 /// real network, device or home. Release builds, which is what TestFlight gets, contain none of this.
 enum ScreenshotMode {
-    static let route = ProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]
+    /// "signal-dark" is the signal screen in dark mode.
+    static let route = ProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]?.replacing("-dark", with: "")
+    static let isDark = ProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]?.hasSuffix("-dark") == true
     static var isOn: Bool { route != nil }
     /// A stopped clock, so dates don't change the pictures from one day to the next.
     static let now = Date(timeIntervalSince1970: 1_781_535_600) // 2026-06-15 15:00 UTC
@@ -19,7 +21,7 @@ enum ScreenshotMode {
         d.removePersistentDomain(forName: name)
         d.set(true, forKey: "hasOnboarded")
         d.set(UnitSystem.metric.rawValue, forKey: "units")
-        d.set(SignalSourcePreference.shortcut.rawValue, forKey: "signalSource")
+        d.set(true, forKey: "hasLiveSignal")
         return d
     }
 }
@@ -43,6 +45,7 @@ struct ScreenshotRoot: View {
             project = ProjectRecord.importArchive(SampleData.project, into: context)
         }
         .task { await FullPageCapture.serve() }
+        .preferredColorScheme(ScreenshotMode.isDark ? .dark : nil)
     }
 
     @ViewBuilder
@@ -66,7 +69,8 @@ struct ScreenshotRoot: View {
             if let survey = floor.sortedSurveys.last { ManualSurveyView(floor: floor, survey: survey, image: nil) }
         #else
         case "settings": RootView(tab: .settings)
-        case "shortcut": NavigationStack { ShortcutSetupView() }
+        case "shortcut": NavigationStack { LiveSignalView() }
+        case "scan": ScanControlsPicture()
         #endif
         case "insights": NavigationStack { InsightsView(floor: floor, survey: floor.sortedSurveys.last) }
         case "compare": NavigationStack { CompareView(floor: floor) }
@@ -82,4 +86,29 @@ struct ScreenshotRoot: View {
         return p
     }
 }
+
+#if os(iOS)
+/// The scan screen's buttons on a plain wall, because a simulator has no camera: while testing, then while scanning.
+private struct ScanControlsPicture: View {
+    @State private var metric = Metric.rssi
+    @State private var heat = true
+    @State private var walk = false
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            controls(scanning: false)
+            controls(scanning: true)
+        }
+        .padding()
+        .background(Color(red: 0.55, green: 0.5, blue: 0.45).ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func controls(scanning: Bool) -> some View {
+        SurveyControls(isScanning: scanning, canScan: true, isMeasuring: false, canTest: true, canMark: true, metric: $metric,
+                       showHeatFloor: $heat, walkMode: $walk, scanRoom: {}, finishRoom: {}, test: {}, mark: {})
+    }
+}
+#endif
 #endif

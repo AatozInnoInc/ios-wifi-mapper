@@ -13,7 +13,7 @@ Native SwiftUI app for iPhone and iPad (iOS 17+) and Mac (macOS 14+), with a Fin
 
 ## Rules
 
-- **iOS has no public Wi-Fi RSSI API.** There, measured dBm only comes from the companion Shortcut through `LogWiFiReadingIntent`. The Mac reads it directly (`MacSignal`). Estimated signal is bars only, labelled "est.", and never shown as a dBm number. Every sample keeps its `SignalSource`.
+- **iOS has no public Wi-Fi RSSI API.** There, measured dBm only comes from the Glowfield Signal shortcut (`docs/shortcut.md`) through `SendWiFiSignalIntent`. The Mac reads it directly (`MacSignal`). Estimated signal is bars only, labelled "est.", and never shown as a dBm number. Every sample keeps its `SignalSource`.
 - Never use private frameworks (`MobileWiFi` etc.); the app must pass App Store review.
 - Cloudflare speed-test URLs are undocumented; keep them all in `CloudflareSpeedServer`.
 - **Never present a Bluetooth LE identifier as a hardware address.** Apple gives each app its own made-up UUID per device. Likewise, never claim to hear a radio the platform can't (see `docs/architecture.md`, ADR-6).

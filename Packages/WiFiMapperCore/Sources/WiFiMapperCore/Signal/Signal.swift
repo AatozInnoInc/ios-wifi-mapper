@@ -122,9 +122,8 @@ public enum SignalEstimator {
     }
 }
 
-/// Parses what the companion Shortcut sends. The App Intent receives typed fields, but the x-callback
-/// route and the manual fallback pass text, which may be JSON, a URL query, or "Key: value" lines. Values
-/// may carry units ("-61 dBm", "866 Mbps").
+/// Parses what the Glowfield Signal shortcut sends: "Key: value" lines. A shortcut someone builds by hand can also send
+/// JSON or a URL query. Values may carry units ("-61 dBm", "866 Mbps").
 public enum ShortcutPayload {
     public static func parse(_ text: String, timestamp: Date = Date()) -> SignalReading? {
         let fields = keyValues(text)
@@ -149,7 +148,7 @@ public enum ShortcutPayload {
                              txRateMbps: number("txrate", "transmitrate"),
                              rxRateMbps: number("rxrate", "receiverate"),
                              standard: value("standard", "wifistandard"),
-                             ssid: value("ssid", "networkname"),
+                             ssid: value("ssid", "networkname", "name"),
                              bssid: value("bssid"),
                              timestamp: timestamp)
     }
