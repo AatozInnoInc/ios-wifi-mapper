@@ -53,6 +53,8 @@ struct ScreenshotRoot: View {
         case "floor": RootView(projectsPath: path(project, floor))
         case "signal": RootView(tab: .signal)
         case "devices": RootView(tab: .devices)
+        case "bluetooth": RootView(tab: .devices, devices: .bluetooth)
+        case "wifi": RootView(tab: .devices, devices: .wifi)
         #if os(macOS)
         case "settings": SettingsView()
         case "survey":

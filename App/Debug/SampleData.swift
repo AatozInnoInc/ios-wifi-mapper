@@ -116,6 +116,21 @@ enum SampleData {
         .init(ip: "192.168.1.52", hostname: nil, port: 443, rttMs: 15),
     ]
 
+    static let changes: [DeviceScanner.Change] = [
+        .init(name: "Kitchen-Speaker.example", isBack: false, time: ScreenshotMode.now),
+        .init(name: "Office-Printer.example", isBack: true, time: ScreenshotMode.now.addingTimeInterval(-95)),
+    ]
+
+    static let sightings: [Sighting] = [
+        Sighting(Emitter(kind: .bluetoothLE, platformID: "1", name: "Bedroom Lamp"), rssi: -48),
+        Sighting(Emitter(kind: .bluetoothLE, platformID: "2", name: "Kitchen Scale", manufacturerData: Data([0x59, 0x00])), rssi: -63),
+        Sighting(Emitter(kind: .bluetoothLE, platformID: "3", manufacturerData: Data([0x0D, 0x00])), rssi: -71),
+        Sighting(Emitter(kind: .bluetoothLE, platformID: "4", name: "Garden Sensor"), rssi: -88),
+        Sighting(Emitter(kind: .wifiAccessPoint, platformID: "5", address: HardwareAddress(bssid), name: ssid), rssi: -52, channel: 36),
+        Sighting(Emitter(kind: .wifiAccessPoint, platformID: "6", address: HardwareAddress("02:00:00:12:34:57"), name: ssid), rssi: -67, channel: 149),
+        Sighting(Emitter(kind: .wifiAccessPoint, platformID: "7", address: HardwareAddress("02:00:00:65:43:21"), name: "Oak Cottage"), rssi: -84, channel: 11),
+    ]
+
     static let services: [DeviceScanner.Service] = [
         .init(name: "Living Room TV", type: "_googlecast._tcp"),
         .init(name: "Office Printer", type: "_ipp._tcp"),

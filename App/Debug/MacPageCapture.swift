@@ -66,6 +66,12 @@ enum FullPageCapture {
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: picture)
         var place = table.convert(table.bounds, to: frameView)
         if frameView.isFlipped { place.origin.y = frameView.bounds.height - place.maxY }
+        // What's left where the glass was is black on macOS 26 and see-through on macOS 27. Keep only the window's buttons.
+        let column = sidebarWidth(around: table), height = frameView.bounds.height
+        NSColor(white: 0.97, alpha: 1).setFill()
+        NSRect(x: 0, y: 0, width: column, height: height - 48).fill()
+        NSRect(x: 0, y: height - 48, width: 12, height: 48).fill()
+        NSRect(x: 0, y: height - 8, width: column, height: 8).fill()
         if selected >= 0 {
             var row = table.rect(ofRow: selected)
             if table.isFlipped { row.origin.y = table.bounds.height - row.maxY }
@@ -74,6 +80,15 @@ enum FullPageCapture {
         }
         rows.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
         NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private static func sidebarWidth(around view: NSView) -> CGFloat {
+        var view = view
+        while let parent = view.superview {
+            if parent is NSSplitView { return view.frame.width }
+            view = parent
+        }
+        return view.frame.width
     }
 
     private static func first<V: NSView>(_: V.Type, in view: NSView, where matches: (V) -> Bool) -> V? {

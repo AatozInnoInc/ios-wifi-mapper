@@ -92,7 +92,55 @@ final class MacSignalTests: XCTestCase {
         XCTAssertNil(MacSignal.standard(0))
     }
 }
+
+final class NeighbourTableTests: XCTestCase {
+    /// One routing message the way the kernel lays it out: header, IPv4 address, link address.
+    private func message(ip: [UInt8], name: String = "", mac: [UInt8]) -> [UInt8] {
+        let link = [UInt8(8 + name.utf8.count + mac.count), UInt8(AF_LINK), 0, 0, 6, UInt8(name.utf8.count), UInt8(mac.count), 0]
+            + Array(name.utf8) + mac
+        let body = [16, UInt8(AF_INET), 0, 0] + ip + [UInt8](repeating: 0, count: 8)
+            + link + [UInt8](repeating: 0, count: (4 - link.count % 4) % 4)
+        var header = [UInt8](repeating: 0, count: MemoryLayout<rt_msghdr>.size)
+        let length = header.count + body.count
+        header[0] = UInt8(length & 0xff)
+        header[1] = UInt8(length >> 8)
+        return header + body
+    }
+
+    func testReadsAddresses() {
+        let bytes = message(ip: [192, 168, 1, 20], mac: [2, 0, 0, 0x12, 0x34, 0x56])
+            + message(ip: [192, 168, 1, 21], name: "en0", mac: [2, 0, 0, 0x12, 0x34, 0x57])
+        XCTAssertEqual(NeighbourTable.parse(bytes).mapValues(\.description),
+                       ["192.168.1.20": "02:00:00:12:34:56", "192.168.1.21": "02:00:00:12:34:57"])
+    }
+
+    func testSkipsWithheldIncompleteAndGroupAddresses() {
+        let bytes = message(ip: [192, 168, 1, 20], mac: [0, 0, 0, 0, 0, 0]) + message(ip: [192, 168, 1, 21], mac: [])
+            + message(ip: [224, 0, 0, 251], mac: [1, 0, 0x5e, 0, 0, 0xfb])
+        XCTAssertEqual(NeighbourTable.parse(bytes), [:])
+    }
+
+    func testSurvivesCutOffData() {
+        let bytes = message(ip: [192, 168, 1, 20], mac: [2, 0, 0, 0x12, 0x34, 0x56])
+        for length in 0..<bytes.count { XCTAssertEqual(NeighbourTable.parse(Array(bytes.prefix(length))), [:]) }
+        XCTAssertEqual(NeighbourTable.parse(bytes + [0, 0, 0, 0]).count, 1)
+    }
+}
 #endif
+
+final class LocatedDevicesTests: XCTestCase {
+    func testMarksBelongToOneNetwork() throws {
+        let suite = "LocatedDevicesTests"
+        let store = try XCTUnwrap(UserDefaults(suiteName: suite))
+        store.removePersistentDomain(forName: suite)
+        defer { store.removePersistentDomain(forName: suite) }
+        DeviceScanner.saveLocated(["192.168.1.20"], on: "Maple House", in: store)
+        XCTAssertEqual(DeviceScanner.savedLocated(on: "Maple House", in: store), ["192.168.1.20"])
+        XCTAssertEqual(DeviceScanner.savedLocated(on: "Oak Cottage", in: store), [])
+        DeviceScanner.saveLocated([], on: "Maple House", in: store)
+        XCTAssertEqual(DeviceScanner.savedLocated(on: "Maple House", in: store), [])
+    }
+}
 
 final class NetworkMathTests: XCTestCase {
     func testRouterAddressDropsTheInterface() throws {
