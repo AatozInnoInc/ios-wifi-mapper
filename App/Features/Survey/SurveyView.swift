@@ -55,7 +55,10 @@ struct SurveyView: View {
                     .allowsHitTesting(false)
             }
         }
+        // Light text on dark glass, whatever the camera sees.
+        .environment(\.colorScheme, .dark)
         .statusBarHidden()
+        .task { await bridge.watch() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { session.saveWorldMapOnExit() }
         }
@@ -91,7 +94,7 @@ struct SurveyView: View {
     }
 
     private var signalCard: some View {
-        let reading = session.lastSample?.signal ?? bridge.latest
+        let reading = bridge.fresh(within: 5) ?? session.lastSample?.signal
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 SignalBarsView(bars: reading?.bars(settings.grade) ?? 0, estimated: reading?.source == .estimated, size: 20)
@@ -140,11 +143,6 @@ struct SurveyView: View {
                 if let mbps = p.liveMbps { Text(Metric.download.format(mbps)).font(.headline.monospacedDigit()) }
             }
             ProgressView(value: p.fraction)
-            if p.phase == .signal, settings.signalSource == .handsFree {
-                Text("Double-tap the back of the phone (or press the Action Button) to read the signal.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
         .padding(12)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
@@ -182,7 +180,7 @@ struct SurveyView: View {
                         .buttonStyle(.bordered)
                         .disabled(session.tracePoints.isEmpty)
                     Button("Add Corner", systemImage: "plus.circle.fill") { session.addTraceCorner() }
-                        .buttonStyle(.borderedProminent)
+                        .prominent()
                     Button("Done", systemImage: "checkmark") { session.finishTrace() }
                         .buttonStyle(.bordered)
                         .disabled(session.tracePoints.count < 3)
@@ -192,50 +190,70 @@ struct SurveyView: View {
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
         case .scanning, .surveying:
-            VStack(spacing: 10) {
-                HStack {
-                    Picker("Show", selection: Binding(get: { session.metric }, set: { session.metric = $0 })) {
-                        ForEach(Metric.allCases) { Text($0.displayName).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                    .tint(.white)
-                    Spacer()
-                    Toggle(isOn: Binding(get: { session.showHeatFloor }, set: { session.showHeatFloor = $0 })) {
-                        Image(systemName: "square.grid.3x3.fill")
-                    }
-                    .toggleStyle(.button)
-                    .accessibilityLabel("Heatmap on floor")
-                    Toggle(isOn: Binding(get: { session.walkMode }, set: { session.walkMode = $0 })) {
-                        Label("Walk", systemImage: "figure.walk")
-                    }
-                    .toggleStyle(.button)
-                }
-                HStack(spacing: 12) {
-                    if session.phase == .scanning {
-                        Button("Done Room", systemImage: "checkmark.square") { session.finishRoom() }
-                            .buttonStyle(.bordered)
-                    } else if SurveySession.supportsLiDARScan {
-                        Button("Scan Room", systemImage: "viewfinder") { session.startRoomScan() }
-                            .buttonStyle(.bordered)
-                    }
-                    Button {
-                        Task { await session.testHere() }
-                    } label: {
-                        Label(session.isMeasuring ? "Testing…" : "Test Here", systemImage: "wifi")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!session.canTest)
-                    Button("Mark", systemImage: "wifi.router") { showMarkMenu = true }
-                        .buttonStyle(.bordered)
-                        .disabled(session.isMeasuring || !session.isTrackingNormal)
-                }
-                .labelStyle(.titleAndIcon)
-            }
-            .padding(12)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            SurveyControls(isScanning: session.phase == .scanning, canScan: SurveySession.supportsLiDARScan,
+                           isMeasuring: session.isMeasuring, canTest: session.canTest,
+                           canMark: !session.isMeasuring && session.isTrackingNormal,
+                           metric: $session.metric, showHeatFloor: $session.showHeatFloor, walkMode: $session.walkMode,
+                           scanRoom: { session.startRoomScan() }, finishRoom: { session.finishRoom() },
+                           test: { Task { await session.testHere() } }, mark: { showMarkMenu = true })
         }
+    }
+}
+
+/// The buttons under the camera while scanning or testing. They know nothing about AR, so they can be pictured without it.
+struct SurveyControls: View {
+    let isScanning: Bool
+    let canScan: Bool
+    let isMeasuring: Bool
+    let canTest: Bool
+    let canMark: Bool
+    @Binding var metric: Metric
+    @Binding var showHeatFloor: Bool
+    @Binding var walkMode: Bool
+    let scanRoom: () -> Void
+    let finishRoom: () -> Void
+    let test: () -> Void
+    let mark: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Picker("Show", selection: $metric) {
+                    ForEach(Metric.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .tint(.white)
+                .fixedSize() // Or a menu wraps its own label.
+                Spacer()
+                Toggle(isOn: $showHeatFloor) { Image(systemName: "square.grid.3x3.fill") }
+                    .accessibilityLabel("Heatmap on floor")
+                Toggle(isOn: $walkMode) { Label("Walk", systemImage: "figure.walk") }
+            }
+            .toggleStyle(.button)
+            // Two rows: three buttons side by side leave too little room for their names.
+            HStack(spacing: 10) {
+                if isScanning {
+                    Button(action: finishRoom) { wide("Finish Room", "checkmark.square") }
+                } else if canScan {
+                    Button(action: scanRoom) { wide("Scan Room", "viewfinder") }
+                }
+                Button(action: mark) { wide("Mark", "wifi.router") }.disabled(!canMark)
+            }
+            .buttonStyle(.bordered)
+            Button(action: test) { wide(isMeasuring ? "Testing…" : "Test Here", "wifi").font(.headline).padding(.vertical, 6) }
+                .prominent()
+                .disabled(!canTest)
+        }
+        .padding(12)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    /// One line, with the icon centered on it. Very large text shrinks a little instead of wrapping.
+    private func wide(_ title: String, _ icon: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+            Text(title).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

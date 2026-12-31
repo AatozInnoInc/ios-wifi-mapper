@@ -328,10 +328,7 @@ final class SurveySession: NSObject {
             isMeasuring = false
             progress = nil
         }
-        // Opening the Shortcut leaves the app, which would interrupt RoomPlan mid-room; while scanning,
-        // only a hands-free reading is used.
-        let wantSignal = !(phase == .scanning && settings.signalSource == .shortcut)
-        let (m, outcome) = await measurement.measure(profile: settings.surveyProfile, readSignal: wantSignal) { [weak self] p in
+        let (m, outcome) = await measurement.measure(profile: settings.surveyProfile) { [weak self] p in
             self?.progress = p
         }
         let sample = SurveySample(position: position, signal: m.signal, speed: m.speed)
@@ -340,11 +337,7 @@ final class SurveySession: NSObject {
         if survey.ssid == nil { survey.ssid = m.signal?.ssid }
         persistSamples()
         if case .noReading = outcome {
-            statusMessage = settings.signalSource == .handsFree
-                ? "No reading arrived from the Shortcut, so bars are estimated. Double-tap the back of the phone during the test."
-                : "The Shortcut didn't send a reading, so bars are estimated. Check Settings › Signal source."
-        } else if !wantSignal {
-            statusMessage = "Signal was estimated because a scan is running. Finish the room to use the Shortcut."
+            statusMessage = "No live signal, so bars are estimated. Check Settings › Live Signal."
         }
         refreshVisuals()
     }
@@ -383,7 +376,7 @@ final class SurveySession: NSObject {
                 if self.isTrackingNormal, !self.isMeasuring, let p = self.cameraWorldPosition,
                    last.map({ ($0 - p).planPoint.length >= 0.75 }) ?? true {
                     let result = await self.measurement.walkProbe()
-                    let s = SurveySample(kind: .walk, position: p, speed: result)
+                    let s = SurveySample(kind: .walk, position: p, signal: SignalBridge.shared.fresh(within: 1.5), speed: result)
                     self.samples.append(s)
                     last = p
                     self.persistSamples()
@@ -487,8 +480,8 @@ extension SurveySession: RoomCaptureSessionDelegate {
 // MARK: - ARKit
 
 extension SurveySession: ARSessionDelegate {
-    /// Lets ARKit restore the original coordinate frame after an interruption, such as the trip to the
-    /// Shortcuts app, so later samples still line up with earlier ones.
+    /// Lets ARKit restore the original coordinate frame after an interruption, such as a visit to
+    /// another app, so later samples still line up with earlier ones.
     nonisolated func sessionShouldAttemptRelocalization(_ session: ARSession) -> Bool { true }
 
     nonisolated func sessionWasInterrupted(_ session: ARSession) {

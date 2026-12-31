@@ -1,16 +1,16 @@
 # Architecture
 
-## ADR-1: Signal strength comes from a companion Shortcut, or is estimated
+## ADR-1: Signal strength comes from a shortcut, or is estimated
 
 - **Problem:** iOS has no public API that gives an app Wi-Fi RSSI.
   - `NEHotspotNetwork.fetchCurrent()` returns SSID and BSSID, but its `signalStrength` is always 0. Apple DTS has confirmed this on the developer forums.
   - Private frameworks (`MobileWiFi`) would get the app rejected from the App Store.
-- **Choice:** Shortcuts' **Get Network Details** action (iOS 17+) can read RSSI, noise, channel, TX/RX rate, standard and BSSID. A companion Shortcut passes those values to `LogWiFiReadingIntent`, an App Intent that runs in-process without opening the app, which delivers them to `SignalBridge`.
-  - **Run Shortcut automatically:** the app opens `shortcuts://x-callback-url/run-shortcut`; x-success brings it back. AR is interrupted for a moment; the session delegate allows relocalization, so the world frame survives.
-  - **Back Tap / Action Button:** the user triggers the Shortcut, and the app never leaves the screen.
-  - **Estimate:** without the Shortcut, `SignalEstimator` derives bars from router round trip, jitter, loss and throughput. Estimated readings never show a dBm number and are labelled "est." everywhere.
+- **Choice:** Shortcuts' **Get Network Details** action (iOS 17+) can read RSSI, noise, channel, TX/RX rate, standard and BSSID. The Glowfield Signal shortcut comes with the app, loops in the background while the app is open, and passes those values to `SendWiFiSignalIntent`. That App Intent runs in-process without opening the app, and delivers them to `SignalBridge`. `shortcut.md` has the details.
+  - **It never leaves the app.** An app can't run someone's shortcut without switching to Shortcuts, which is jarring and interrupts AR. An "app is opened" automation can, so that starts the loop.
+  - **The person turns the automation on.** iOS 27 carries it inside the shortcut but switched off, and older versions need it made by hand.
+  - **Estimate:** without the shortcut, `SignalEstimator` derives bars from router round trip, jitter, loss and throughput. Estimated readings never show a dBm number and are labelled "est." everywhere.
 - **Why:** this is App Store-safe, and comparable apps (nOversight, WiFi Prober) use the same method. Every sample stores its `SignalSource`, so measured and estimated data never mix silently.
-- **Risk:** Apple could change or restrict the Shortcuts action. The M0 device spike confirms it on the current iOS before anything depends on it.
+- **Risk:** Apple could change or restrict the Shortcuts action. The loop is proven in the simulator with made-up numbers, because a simulator has no radio to read.
 
 ## ADR-2: Core logic in a Linux-testable Swift package
 
@@ -60,7 +60,7 @@
 
 | Source | iPhone and iPad | Mac |
 |---|---|---|
-| Wi-Fi access points | Only the joined one, through the Shortcut | All, with live dBm (CoreWLAN) |
+| Wi-Fi access points | Only the joined one, through the shortcut | All, with live dBm (CoreWLAN) |
 | Bluetooth LE | Live signal; the address is hidden behind a per-app UUID | Same |
 | Classic Bluetooth | No | Yes, with real addresses (IOBluetooth) |
 | Devices on the network | IP address and name | Same, plus the hardware address and maker when macOS gives them out |
@@ -99,8 +99,8 @@
 
 The code makes these assumptions; each needs a real LiDAR iPhone to check:
 
-1. Get Network Details still returns RSSI and noise, and `LogWiFiReadingIntent` receives them both from the x-callback route and from Back Tap while AR runs.
-2. After the Shortcut round trip, ARKit relocalizes into the same frame. Check that a test point taken right after lands where expected.
+1. The Glowfield Signal shortcut returns RSSI and noise about once a second, including while AR runs.
+2. After the app is interrupted (a call, or a visit to another app), ARKit relocalizes into the same frame. Check that a test point taken right after lands where expected.
 3. Two rooms captured in one `ARSession` merge with `StructureBuilder` in the session's world frame, so earlier samples still line up.
 4. RoomPlan floor surfaces: `ScanProjection.floorPolygon` accepts corners in local XY or XZ. Check that room outlines match the walls.
 5. The heatmap texture's orientation on the AR floor plane (RealityKit) and in the SceneKit 3D viewer.

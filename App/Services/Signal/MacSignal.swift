@@ -1,7 +1,7 @@
 import CoreWLAN
 import WiFiMapperCore
 
-/// Signal strength on the Mac, which tells apps directly: no Shortcut needed. macOS leaves out the network's name and
+/// Signal strength on the Mac, which tells apps directly: no shortcut needed. macOS leaves out the network's name and
 /// access point until the app has location access; the numbers come either way.
 enum MacSignal {
     static var interfaceName: String? { CWWiFiClient.shared().interface()?.interfaceName }

@@ -21,3 +21,4 @@ App/Info.plist
 App/WiFiMapper.entitlements
 App/Info-Mac.plist
 App/WiFiMapper-Mac.entitlements
+__pycache__/

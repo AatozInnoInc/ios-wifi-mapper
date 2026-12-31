@@ -113,6 +113,19 @@ import Testing
         #expect(r.txRateMbps == 1201)
     }
 
+    /// Word for word what scripts/make-shortcut.py sends, with a detail the phone couldn't read left empty.
+    @Test func parsesWhatTheShortcutSends() throws {
+        let r = try #require(ShortcutPayload.parse("RSSI: -61\nNoise: \nChannel Number: 36\nTX Rate: 866\nRX Rate: 780\nWi-Fi Standard: 802.11ax\nBSSID: a0:b1:c2:d3:e4:f5\nName: Maple: House"))
+        #expect(r.rssi == -61)
+        #expect(r.noise == nil)
+        #expect(r.channel == 36)
+        #expect(r.txRateMbps == 866)
+        #expect(r.rxRateMbps == 780)
+        #expect(r.standard == "802.11ax")
+        #expect(r.bssid == "a0:b1:c2:d3:e4:f5")
+        #expect(r.ssid == "Maple: House")
+    }
+
     @Test(arguments: ["", "hello", "rssi=abc", "rssi=0", "rssi=-200", "{\"noise\": -90}"])
     func rejectsUnusablePayloads(text: String) {
         #expect(ShortcutPayload.parse(text) == nil)

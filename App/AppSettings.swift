@@ -2,26 +2,6 @@ import Foundation
 import Observation
 import WiFiMapperCore
 
-/// How the app gets signal strength for a measurement.
-enum SignalSourcePreference: String, CaseIterable, Identifiable {
-    /// Open the companion Shortcut for each test point, then come back.
-    case shortcut
-    /// Wait for the Shortcut to be run by Back Tap or the Action Button (the app stays open).
-    case handsFree
-    /// No Shortcut: estimate bars from latency and speed.
-    case estimate
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .shortcut: "Run Shortcut automatically"
-        case .handsFree: "Back Tap / Action Button"
-        case .estimate: "Estimate (no dBm)"
-        }
-    }
-}
-
 /// User preferences, persisted in UserDefaults.
 @MainActor
 @Observable
@@ -39,9 +19,8 @@ final class AppSettings {
 
     var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: "hasOnboarded") } }
     var units: UnitSystem { didSet { defaults.set(units.rawValue, forKey: "units") } }
-    var signalSource: SignalSourcePreference { didSet { defaults.set(signalSource.rawValue, forKey: "signalSource") } }
-    /// Name of the companion Shortcut in the Shortcuts app.
-    var shortcutName: String { didSet { defaults.set(shortcutName, forKey: "shortcutName") } }
+    /// Whether the Glowfield Signal shortcut has ever sent a reading, so it's worth waiting for the next one.
+    var hasLiveSignal: Bool { didSet { defaults.set(hasLiveSignal, forKey: "hasLiveSignal") } }
     var surveyProfile: SpeedTestProfile { didSet { defaults.set(surveyProfile.rawValue, forKey: "surveyProfile") } }
     /// Router address override; empty means "find it automatically".
     var routerAddress: String { didSet { defaults.set(routerAddress, forKey: "routerAddress") } }
@@ -53,15 +32,6 @@ final class AppSettings {
     var walkInterval: Double { didSet { defaults.set(walkInterval, forKey: "walkInterval") } }
     var heatmapCellSize: Double { didSet { defaults.set(heatmapCellSize, forKey: "heatmapCellSize") } }
 
-    /// Whether dBm is available: always on a Mac, only through the Shortcut on iPhone and iPad.
-    var readsSignal: Bool {
-        #if os(macOS)
-        true
-        #else
-        signalSource != .estimate
-        #endif
-    }
-
     var grade: SignalGrade {
         SignalGrade(excellent: excellentDBm, good: goodDBm, fair: fairDBm, weak: weakDBm)
     }
@@ -72,8 +42,7 @@ final class AppSettings {
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         units = UnitSystem(rawValue: d.string(forKey: "units") ?? "")
             ?? (Locale.current.measurementSystem == .us ? .imperial : .metric)
-        signalSource = SignalSourcePreference(rawValue: d.string(forKey: "signalSource") ?? "") ?? .estimate
-        shortcutName = d.string(forKey: "shortcutName") ?? "Glowfield Reading"
+        hasLiveSignal = d.bool(forKey: "hasLiveSignal")
         surveyProfile = SpeedTestProfile(rawValue: d.string(forKey: "surveyProfile") ?? "") ?? .quick
         routerAddress = d.string(forKey: "routerAddress") ?? ""
         let g = SignalGrade.standard

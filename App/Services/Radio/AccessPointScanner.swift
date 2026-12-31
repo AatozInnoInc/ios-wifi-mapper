@@ -6,7 +6,7 @@ import CoreWLAN
 #endif
 
 /// Wi-Fi access points. A Mac hears every one around it. iPhone and iPad only ever tell an app about the one they've
-/// joined, and its level comes through the Shortcut.
+/// joined, and its level comes from the Glowfield Signal shortcut.
 @MainActor
 final class AccessPointScanner: RadioScanner {
     let kinds: Set<RadioKind> = [.wifiAccessPoint]
@@ -48,6 +48,7 @@ final class AccessPointScanner: RadioScanner {
     #else
     func sightings() -> AsyncStream<Sighting> {
         AsyncStream { continuation in
+            let watching = Task { await SignalBridge.shared.watch() }
             let following = Task { @MainActor in
                 var last: Date?
                 while !Task.isCancelled {
@@ -55,7 +56,7 @@ final class AccessPointScanner: RadioScanner {
                     let reading = SignalBridge.shared.latest
                     if let text = joined.bssid, let address = HardwareAddress(text) {
                         // A level counts once, and only if it's from the access point the phone is on now.
-                        let isNew = reading?.timestamp != last && reading?.bssid == address.description
+                        let isNew = reading?.timestamp != last && reading?.bssid.flatMap { HardwareAddress($0) } == address
                         if isNew { last = reading?.timestamp }
                         continuation.yield(Sighting(
                             Emitter(kind: .wifiAccessPoint, platformID: address.description, address: address, name: joined.ssid),
@@ -67,7 +68,10 @@ final class AccessPointScanner: RadioScanner {
                     try? await Task.sleep(for: .seconds(2))
                 }
             }
-            continuation.onTermination = { _ in following.cancel() }
+            continuation.onTermination = { _ in
+                watching.cancel()
+                following.cancel()
+            }
         }
     }
     #endif

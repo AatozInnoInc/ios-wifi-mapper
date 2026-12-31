@@ -10,16 +10,13 @@ struct SettingsView: View {
             Form {
                 #if os(iOS)
                 Section {
-                    Picker("Signal source", selection: $settings.signalSource) {
-                        ForEach(SignalSourcePreference.allCases) { Text($0.title).tag($0) }
+                    NavigationLink { LiveSignalView() } label: {
+                        LabeledContent("Live Signal", value: settings.hasLiveSignal ? "On" : "Not set up")
                     }
-                    NavigationLink("Set Up the Shortcut") { ShortcutSetupView() }
-                    TextField("Shortcut name", text: $settings.shortcutName)
-                        .autocorrectionDisabled()
                 } header: {
                     Text("Signal strength")
                 } footer: {
-                    Text(sourceFooter)
+                    Text("Without it, bars are estimated from latency and speed, and no dBm is shown.")
                 }
                 #endif
 
@@ -77,82 +74,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
         }
     }
-
-    #if os(iOS)
-    private var sourceFooter: String {
-        switch settings.signalSource {
-        case .shortcut:
-            "At each test point the app briefly opens Shortcuts to read the signal, then comes back."
-        case .handsFree:
-            "Run the Shortcut with Back Tap or the Action Button during a test. The app stays on screen, so AR tracking isn't interrupted."
-        case .estimate:
-            "Without the Shortcut, bars are estimated from latency and speed and no dBm is shown. iOS doesn't let apps read signal strength directly."
-        }
-    }
-    #endif
 }
-
-#if os(iOS)
-struct ShortcutSetupView: View {
-    @Environment(AppSettings.self) private var settings
-    @State private var testing = false
-    @State private var result: String?
-
-    var body: some View {
-        List {
-            Section {
-                Text("iOS doesn't give apps the Wi-Fi signal strength. Apple's Shortcuts app can read it with its **Get Network Details** action, so Glowfield uses a small Shortcut to pass it along.")
-            }
-
-            if let url = ShortcutRunner.installURL {
-                Section {
-                    Link(destination: url) { Label("Add the Glowfield Shortcut", systemImage: "plus.app") }
-                } footer: {
-                    Text("Then come back here and tap Test.")
-                }
-            }
-
-            Section("Build it yourself") {
-                step(1, "Open Shortcuts and create a new Shortcut named “\(settings.shortcutName)”.")
-                step(2, "Add **Get Network Details**. Set it to Wi-Fi and RSSI.")
-                step(3, "Add more Get Network Details actions for Noise, Channel Number, TX Rate, RX Rate, Wi-Fi Standard, BSSID and Network Name.")
-                step(4, "Add **Log Wi-Fi Reading** (from Glowfield) and fill each field with the matching result.")
-                step(5, "Optional, for hands-free use: Settings › Accessibility › Touch › Back Tap › Double Tap › choose the Shortcut. Or assign it to the Action Button.")
-            }
-
-            Section {
-                Button {
-                    Task { await test() }
-                } label: {
-                    Label(testing ? "Waiting for the Shortcut…" : "Test", systemImage: "checkmark.circle")
-                }
-                .disabled(testing)
-                if let result { Text(result).font(.callout) }
-            }
-        }
-        .navigationTitle("Signal Shortcut")
-    }
-
-    private func step(_ n: Int, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(n)").font(.headline).frame(width: 24, height: 24).background(Circle().fill(.tint.opacity(0.2)))
-            Text(text)
-        }
-    }
-
-    private func test() async {
-        testing = true
-        defer { testing = false }
-        if let r = await ShortcutRunner.measure(name: settings.shortcutName) {
-            result = "Received \(r.strengthText)" + (r.channel.map { " on channel \($0)" } ?? "") + ". You're set."
-            if settings.signalSource == .estimate { settings.signalSource = .shortcut }
-        } else {
-            result = "No reading arrived. Check the Shortcut's name matches exactly and that it ends with Log Wi-Fi Reading."
-        }
-    }
-}
-
-#endif
 
 struct OnboardingView: View {
     @Environment(AppSettings.self) private var settings
@@ -201,8 +123,8 @@ struct OnboardingView: View {
             .tag(1)
 
             card(icon: "antenna.radiowaves.left.and.right", title: "Signal strength in dBm",
-                 text: "Apps can't read signal strength on iOS, but Shortcuts can. Set up the Glowfield Shortcut to record real dBm, or start with estimated bars and set it up later in Settings.") {
-                NavigationLink("Set Up the Shortcut") { ShortcutSetupView() }
+                 text: "Apps can't read signal strength on iOS, but a shortcut can. Add the Glowfield Signal shortcut to see real dBm, or start with estimated bars and add it later in Settings.") {
+                NavigationLink("Set Up Live Signal") { LiveSignalView() }
                 Button("Use Estimates for Now") { settings.hasOnboarded = true }.buttonStyle(.borderless)
                 Button("Done") { settings.hasOnboarded = true }
             }
@@ -222,7 +144,7 @@ struct OnboardingView: View {
                 Text(text).multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 32)
                 Spacer()
                 VStack(spacing: 12) { actions() }
-                    .buttonStyle(.borderedProminent)
+                    .prominent()
                     .padding(.bottom, 60)
             }
         }

@@ -1,9 +1,12 @@
 import Foundation
 import Observation
 import WiFiMapperCore
+#if os(iOS)
+import UIKit
+#endif
 
-/// Where measured readings arrive. The companion Shortcut calls an App Intent (or opens a
-/// glowfield:// URL), which delivers here; whoever is waiting for a reading gets it.
+/// Where measured readings arrive: from the Glowfield Signal shortcut through `SendWiFiSignalIntent`, or from the Mac's own
+/// Wi-Fi. Whoever is waiting for a reading gets it.
 @MainActor
 @Observable
 final class SignalBridge {
@@ -43,6 +46,37 @@ final class SignalBridge {
     func fresh(within seconds: TimeInterval) -> SignalReading? {
         guard let latest, Date().timeIntervalSince(latest.timestamp) <= seconds else { return nil }
         return latest
+    }
+
+    // MARK: Pacing the shortcut
+
+    private var watchers = 0
+    private var runs: [String] = []
+
+    /// Asks for a reading a second for as long as the calling view's task lives.
+    func watch() async {
+        watchers += 1
+        defer { watchers -= 1 }
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
+    /// Seconds the shortcut should wait before its next reading: one while something is waiting for a reading or showing the
+    /// signal, three otherwise. Nil tells it to stop, because the app is no longer open, or because a newer run has taken
+    /// over (iOS starts one each time the app opens).
+    ///
+    /// The shortcut does the waiting, not the app: iOS shows "Automation failed" if the app is closed during a call.
+    func pause(run: String, isOpen: Bool = SignalBridge.appIsOpen()) -> Int? {
+        if !runs.contains(run) { runs.append(run) }
+        guard isOpen, run == runs.last else { return nil }
+        return watchers > 0 || !waiters.isEmpty ? 1 : 3
+    }
+
+    static func appIsOpen() -> Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState != .background
+        #else
+        true
+        #endif
     }
 
     private func expire(_ id: UUID) {

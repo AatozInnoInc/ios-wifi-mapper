@@ -51,7 +51,7 @@ struct DevicesView: View {
     static let wifiNote = "Every access point this Mac can hear, loudest first. The level updates every few seconds."
     #else
     static let bluetoothNote = "Bluetooth LE devices, loudest first. Apple hides their addresses from apps, and older Bluetooth devices, such as many speakers, can't be seen from iPhone and iPad."
-    static let wifiNote = "iPhone and iPad only let apps see the access point you're connected to. Its level comes from the Shortcut. A Mac can see every one nearby."
+    static let wifiNote = "iPhone and iPad only let apps see the access point you're connected to. Set up live signal in Settings to see its level. A Mac can see every one nearby."
     #endif
 }
 

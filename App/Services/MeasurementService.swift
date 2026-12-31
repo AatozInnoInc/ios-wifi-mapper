@@ -1,7 +1,7 @@
 import Foundation
 import WiFiMapperCore
 
-/// Takes one complete measurement: signal (measured directly on a Mac or via the Shortcut, or estimated), speed test, and
+/// Takes one complete measurement: signal (measured by the Mac or the shortcut, or estimated), speed test, and
 /// router round trips.
 @MainActor
 final class MeasurementService {
@@ -19,28 +19,21 @@ final class MeasurementService {
 
     enum SignalOutcome {
         case measured(SignalReading)
-        /// The Shortcut didn't answer in time, or the Mac isn't on Wi-Fi; the sample falls back to an estimate.
+        /// The shortcut stopped sending, or the Mac isn't on Wi-Fi; the sample falls back to an estimate.
         case noReading
+        /// Live signal isn't set up.
         case notRequested
     }
 
-    /// Gets a measured reading according to the user's preference.
+    /// A measured reading, if this device can give one.
     func readSignal() async -> SignalOutcome {
         #if os(macOS)
         return await MacSignal.measure().map { .measured($0) } ?? .noReading
         #else
-        switch settings.signalSource {
-        case .estimate:
-            return .notRequested
-        case .shortcut:
-            if let r = await ShortcutRunner.measure(name: settings.shortcutName) { return .measured(r) }
-            return .noReading
-        case .handsFree:
-            // A reading from the last few seconds counts: the user may have tapped before pressing Test.
-            if let r = SignalBridge.shared.fresh(within: 5) { return .measured(r) }
-            if let r = await SignalBridge.shared.next(timeout: .seconds(30)) { return .measured(r) }
-            return .noReading
-        }
+        // While the shortcut runs they arrive about once a second.
+        if let r = SignalBridge.shared.fresh(within: 1.5) { return .measured(r) }
+        guard settings.hasLiveSignal else { return .notRequested }
+        return await SignalBridge.shared.next(timeout: .seconds(6)).map { .measured($0) } ?? .noReading
         #endif
     }
 

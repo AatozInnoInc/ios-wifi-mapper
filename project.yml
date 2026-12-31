@@ -85,10 +85,6 @@ targets:
           - _device-info._tcp
           - _workstation._tcp
           - _matter._tcp
-        LSApplicationQueriesSchemes: [shortcuts]
-        CFBundleURLTypes:
-          - CFBundleURLName: com.aatozinnovations.com.glowfield
-            CFBundleURLSchemes: [glowfield]
     entitlements:
       path: App/WiFiMapper.entitlements
       properties:
@@ -115,7 +111,8 @@ targets:
           - "Features/Survey"
           - "Features/Find/FindARView.swift"
           - "Services/Spatial"
-          - "Services/Signal/ShortcutRunner.swift"
+          - "Features/Settings/LiveSignalView.swift"
+          - "Resources/Shortcut"
           - "Services/Signal/WiFiReadingIntents.swift"
           - "Debug/FullPageCapture.swift"
     dependencies:
