@@ -10,10 +10,12 @@ struct InsightsView: View {
 
     @State private var result: InsightResult?
     @State private var selected: String?
+    #if os(iOS)
     @State private var arSession: SurveySession?
+    #endif
 
     var body: some View {
-        List {
+        PageList {
             if let result {
                 Section {
                     FloorPlanCanvas(plan: floor.plan, overlay: overlay(result), style: .blueprint, units: settings.units)
@@ -27,11 +29,13 @@ struct InsightsView: View {
                         RecommendationRow(rec: rec, isSelected: rec.id == selected)
                             .contentShape(Rectangle())
                             .onTapGesture { withAnimation { selected = selected == rec.id ? nil : rec.id } }
+                            #if os(iOS)
                             .swipeActions {
                                 if let p = rec.suggestedPosition, floor.hasWorldMap {
                                     Button("Show in AR", systemImage: "arkit") { showInAR(p) }.tint(.green)
                                 }
                             }
+                            #endif
                     }
                 }
 
@@ -45,9 +49,11 @@ struct InsightsView: View {
                         Label("What if I move the router?", systemImage: "hand.draw")
                     }
                     .disabled(floor.plan.isEmpty)
+                    #if os(iOS)
                     if let p = (selectedRec?.suggestedPosition ?? result.bestSingle?.position), floor.hasWorldMap {
                         Button("Show suggested spot in AR", systemImage: "arkit") { showInAR(p) }
                     }
+                    #endif
                 } footer: {
                     Text("Predictions use a wall-aware signal model fitted to your measurements. Treat them as a starting point and re-test after moving anything.")
                 }
@@ -60,7 +66,9 @@ struct InsightsView: View {
         }
         .navigationTitle("Insights")
         .task { await evaluate() }
+        #if os(iOS)
         .fullScreenCover(item: $arSession) { SurveyView(session: $0) }
+        #endif
     }
 
     private var selectedRec: Recommendation? { result?.recommendations.first { $0.id == selected } }
@@ -98,7 +106,7 @@ struct InsightsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if r.routerIsEstimated {
-                Text("The router's position was estimated from signal readings. Mark it in AR for better advice.")
+                Text("The router's position was estimated from signal readings. Mark it during a survey for better advice.")
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
@@ -112,10 +120,12 @@ struct InsightsView: View {
         result = await Task.detached(priority: .userInitiated) { InsightEngine.evaluate(ctx) }.value
     }
 
+    #if os(iOS)
     private func showInAR(_ p: PlanPoint) {
         guard let survey else { return }
         arSession = SurveySession(floor: floor, survey: survey, context: context, ghost: p)
     }
+    #endif
 }
 
 struct RecommendationRow: View {
@@ -215,7 +225,7 @@ struct WhatIfView: View {
             .background(.bar)
         }
         .navigationTitle("What If")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .task(id: aps.map { "\(Int($0.x * 4)),\(Int($0.y * 4))" }.joined(separator: ";")) {
             // Debounce: dragging changes positions many times a second.
             try? await Task.sleep(for: .milliseconds(120))

@@ -25,7 +25,7 @@ struct ModelViewerScreen: View {
             .background(.bar)
         }
         .navigationTitle("3D Model")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .toolbar {
             if FileStore.exists(FileStore.modelURL(floor.id)) {
                 ShareLink(item: FileStore.modelURL(floor.id)) { Image(systemName: "square.and.arrow.up") }
@@ -38,7 +38,7 @@ struct ModelViewerScreen: View {
     }
 }
 
-struct ModelSceneView: UIViewRepresentable {
+struct ModelSceneView {
     let modelURL: URL
     let floorY: Double
     let layer: MapLayer?
@@ -46,11 +46,11 @@ struct ModelSceneView: UIViewRepresentable {
     let accessPoints: [AccessPoint]
     let metric: Metric
 
-    func makeUIView(context: Context) -> SCNView {
+    private func makeView() -> SCNView {
         let view = SCNView()
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = true
-        view.backgroundColor = UIColor(red: 0.07, green: 0.12, blue: 0.2, alpha: 1)
+        view.backgroundColor = PlatformColor(red: 0.07, green: 0.12, blue: 0.2, alpha: 1)
         let scene = (try? SCNScene(url: modelURL, options: nil)) ?? SCNScene()
         let overlay = SCNNode()
         overlay.name = "overlay"
@@ -60,14 +60,14 @@ struct ModelSceneView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: SCNView, context: Context) {
+    private func update(_ view: SCNView) {
         guard let overlay = view.scene?.rootNode.childNode(withName: "overlay", recursively: false) else { return }
         overlay.childNodes.forEach { $0.removeFromParentNode() }
 
         if let layer {
             let plane = SCNPlane(width: CGFloat(layer.bounds.width), height: CGFloat(layer.bounds.height))
             let m = SCNMaterial()
-            m.diffuse.contents = UIImage(cgImage: layer.image)
+            m.diffuse.contents = layer.image
             m.lightingModel = .constant
             m.isDoubleSided = true
             m.transparency = 0.8
@@ -75,33 +75,45 @@ struct ModelSceneView: UIViewRepresentable {
             let node = SCNNode(geometry: plane)
             // SCNPlane stands in XY; tipping it back makes its top edge face −Z, matching image row 0 = min Z.
             node.eulerAngles.x = -.pi / 2
-            node.position = SCNVector3(Float(layer.bounds.center.x), Float(floorY) + 0.02, Float(layer.bounds.center.y))
+            node.simdPosition = [Float(layer.bounds.center.x), Float(floorY) + 0.02, Float(layer.bounds.center.y)]
             overlay.addChildNode(node)
         }
 
         for s in samples where s.kind == .point {
             let value = metric.value(of: s)
-            let color = value.map { ARSceneRenderer.uiColor(ColorRamp.quality.color(at: metric.normalized($0))) } ?? .gray
+            let color = value.map { PlatformColor(ColorRamp.quality.color(at: metric.normalized($0))) } ?? .gray
             let sphere = SCNSphere(radius: 0.08)
             sphere.firstMaterial?.diffuse.contents = color
             sphere.firstMaterial?.lightingModel = .constant
             let node = SCNNode(geometry: sphere)
-            node.position = SCNVector3(Float(s.position.x), Float(s.position.y), Float(s.position.z))
+            node.simdPosition = [Float(s.position.x), Float(s.position.y), Float(s.position.z)]
             overlay.addChildNode(node)
             let h = max(0.02, s.position.y - floorY)
             let pole = SCNCylinder(radius: 0.01, height: CGFloat(h))
             pole.firstMaterial?.diffuse.contents = color.withAlphaComponent(0.6)
             let poleNode = SCNNode(geometry: pole)
-            poleNode.position = SCNVector3(Float(s.position.x), Float(floorY + h / 2), Float(s.position.z))
+            poleNode.simdPosition = [Float(s.position.x), Float(floorY + h / 2), Float(s.position.z)]
             overlay.addChildNode(poleNode)
         }
 
         for ap in accessPoints {
             let box = SCNBox(width: 0.3, height: 0.08, length: 0.2, chamferRadius: 0.02)
-            box.firstMaterial?.diffuse.contents = ap.kind == .router ? UIColor.systemOrange : UIColor.systemPurple
+            box.firstMaterial?.diffuse.contents = ap.kind == .router ? PlatformColor.systemOrange : PlatformColor.systemPurple
             let node = SCNNode(geometry: box)
-            node.position = SCNVector3(Float(ap.position.x), Float(ap.position.y), Float(ap.position.z))
+            node.simdPosition = [Float(ap.position.x), Float(ap.position.y), Float(ap.position.z)]
             overlay.addChildNode(node)
         }
     }
 }
+
+#if os(macOS)
+extension ModelSceneView: NSViewRepresentable {
+    func makeNSView(context: Context) -> SCNView { makeView() }
+    func updateNSView(_ view: SCNView, context: Context) { update(view) }
+}
+#else
+extension ModelSceneView: UIViewRepresentable {
+    func makeUIView(context: Context) -> SCNView { makeView() }
+    func updateUIView(_ view: SCNView, context: Context) { update(view) }
+}
+#endif

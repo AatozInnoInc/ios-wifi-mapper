@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 import WiFiMapperCore
 
 enum PlanStyle {
@@ -46,7 +45,7 @@ enum PlanStyle {
 /// Things drawn on top of the plan.
 struct PlanOverlay {
     var heatmap: (image: CGImage, bounds: Rect)?
-    var backgroundImage: UIImage?
+    var backgroundImage: PlatformImage?
     var samples: [SurveySample] = []
     var metric: Metric?
     var accessPoints: [AccessPoint] = []
@@ -193,7 +192,7 @@ struct FloorPlanCanvas: View {
         imageCtx.concatenate(t.affine)
         if let bg = plan.background, let img = overlay.backgroundImage {
             let r = bg.planBounds
-            imageCtx.draw(Image(uiImage: img).interpolation(.high),
+            imageCtx.draw(Image(platformImage: img).interpolation(.high),
                           in: CGRect(x: r.min.x, y: r.min.y, width: r.width, height: r.height))
         }
 

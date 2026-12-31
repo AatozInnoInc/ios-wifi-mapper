@@ -53,11 +53,17 @@ struct ScreenshotRoot: View {
         case "floor": RootView(projectsPath: path(project, floor))
         case "signal": RootView(tab: .signal)
         case "devices": RootView(tab: .devices)
+        #if os(macOS)
+        case "settings": SettingsView()
+        case "survey":
+            if let survey = floor.sortedSurveys.last { ManualSurveyView(floor: floor, survey: survey, image: nil) }
+        #else
         case "settings": RootView(tab: .settings)
+        case "shortcut": NavigationStack { ShortcutSetupView() }
+        #endif
         case "insights": NavigationStack { InsightsView(floor: floor, survey: floor.sortedSurveys.last) }
         case "compare": NavigationStack { CompareView(floor: floor) }
         case "export": NavigationStack { ExportView(project: project) }
-        case "shortcut": NavigationStack { ShortcutSetupView() }
         case "welcome": OnboardingView()
         default: Text("No screenshot route named “\(route)”.")
         }

@@ -152,7 +152,7 @@ private struct SummaryPage: View {
                 }
             }
             Spacer()
-            Text("Signal strength is measured with the Glowfield Shortcut where available; points marked “est.” are estimated from latency and speed. Speed tests use Cloudflare’s network.")
+            Text("Signal strength is measured where the device allows it; points marked “est.” are estimated from latency and speed. Speed tests use Cloudflare’s network.")
                 .font(.system(size: 7))
                 .foregroundStyle(.secondary)
         }

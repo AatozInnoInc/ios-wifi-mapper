@@ -54,16 +54,18 @@ struct SignalView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 Section { gauge }
 
                 Section {
+                    #if os(iOS)
                     Button {
                         Task { await readSignal() }
                     } label: {
                         Label(reading ? "Waiting for the Shortcut…" : "Read Signal", systemImage: "antenna.radiowaves.left.and.right")
                     }
-                    .disabled(reading || settings.signalSource == .estimate)
+                    .disabled(reading || !settings.readsSignal)
+                    #endif
                     Button {
                         Task { await runSpeedTest() }
                     } label: {
@@ -80,9 +82,7 @@ struct SignalView: View {
                         }
                     }
                     if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-                    if !network.isWiFi {
-                        Text("Connect to Wi-Fi to test it. Tests never use cellular data.").font(.footnote).foregroundStyle(.orange)
-                    }
+                    if !network.isWiFi { NeedsWiFiText() }
                 }
 
                 if let last = history.results.last { Section("Last speed test") { SpeedResultView(result: last) } }
@@ -157,6 +157,10 @@ struct SignalView: View {
             .navigationTitle("Signal")
             .task { await refreshNetwork() }
             .task { await pingLoop() }
+            #if os(macOS)
+            .task { await followSignal() }
+            #endif
+            .onChange(of: location.isGranted) { Task { await refreshNetwork() } }
             .refreshable { await refreshNetwork() }
         }
     }
@@ -173,9 +177,7 @@ struct SignalView: View {
                 Text(level.label).font(.headline)
                 Text(level.advice).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else {
-                Text(settings.signalSource == .estimate
-                     ? "Set up the Shortcut in Settings to see signal strength in dBm."
-                     : "Tap Read Signal, or run the Shortcut.")
+                Text(howToRead)
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             if let t = r?.timestamp {
@@ -184,6 +186,14 @@ struct SignalView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
+    }
+
+    private var howToRead: String {
+        #if os(macOS)
+        "This Mac isn't connected to a Wi-Fi network."
+        #else
+        settings.readsSignal ? "Tap Read Signal, or run the Shortcut." : "Set up the Shortcut in Settings to see signal strength in dBm."
+        #endif
     }
 
     private func relative(_ time: Date) -> String {
@@ -203,15 +213,28 @@ struct SignalView: View {
         address = NetworkInfo.wifiAddress()
     }
 
+    #if os(macOS)
+    /// A reading a second while the page is open.
+    private func followSignal() async {
+        #if DEBUG
+        if ScreenshotMode.isOn { return }
+        #endif
+        while !Task.isCancelled {
+            if let r = MacSignal.read() { bridge.deliver(r) }
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+    #else
     private func readSignal() async {
         reading = true
         defer { reading = false }
         switch await measurement.readSignal() {
         case .measured: message = nil
-        case .shortcutTimedOut: message = "No reading arrived. Check that the Shortcut is installed and named “\(settings.shortcutName)”."
+        case .noReading: message = "No reading arrived. Check that the Shortcut is installed and named “\(settings.shortcutName)”."
         case .notRequested: break
         }
     }
+    #endif
 
     private func runSpeedTest() async {
         message = nil

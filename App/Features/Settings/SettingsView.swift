@@ -8,6 +8,7 @@ struct SettingsView: View {
         @Bindable var settings = settings
         NavigationStack {
             Form {
+                #if os(iOS)
                 Section {
                     Picker("Signal source", selection: $settings.signalSource) {
                         ForEach(SignalSourcePreference.allCases) { Text($0.title).tag($0) }
@@ -20,13 +21,16 @@ struct SettingsView: View {
                 } footer: {
                     Text(sourceFooter)
                 }
+                #endif
 
                 Section("Survey") {
                     Picker("Test at each point", selection: $settings.surveyProfile) {
                         Text("Quick (~6 s)").tag(SpeedTestProfile.quick)
                         Text("Full (~20 s)").tag(SpeedTestProfile.full)
                     }
+                    #if os(iOS)
                     Stepper("Walk mode: every \(Int(settings.walkInterval)) s", value: $settings.walkInterval, in: 1...10)
+                    #endif
                     Picker("Heatmap detail", selection: $settings.heatmapCellSize) {
                         Text("Fine (25 cm)").tag(0.25)
                         Text("Normal (50 cm)").tag(0.5)
@@ -40,13 +44,15 @@ struct SettingsView: View {
 
                 Section {
                     TextField("Router address (automatic)", text: $settings.routerAddress)
+                        #if os(iOS)
                         .keyboardType(.numbersAndPunctuation)
-                        .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
+                        #endif
+                        .autocorrectionDisabled()
                 } header: {
                     Text("Router")
                 } footer: {
-                    Text("Leave blank to use the first address on your Wi-Fi subnet (usually right). Set it if your router is somewhere else, e.g. 192.168.0.254.")
+                    Text("Leave blank to find it automatically. Set it to test a different one, e.g. 192.168.0.254.")
                 }
 
                 Section {
@@ -67,10 +73,12 @@ struct SettingsView: View {
                     Text("Glowfield keeps scans and measurements on this device. Speed tests talk to Cloudflare's speed-test servers, which see your IP address as with any website.")
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle("Settings")
         }
     }
 
+    #if os(iOS)
     private var sourceFooter: String {
         switch settings.signalSource {
         case .shortcut:
@@ -81,8 +89,10 @@ struct SettingsView: View {
             "Without the Shortcut, bars are estimated from latency and speed and no dBm is shown. iOS doesn't let apps read signal strength directly."
         }
     }
+    #endif
 }
 
+#if os(iOS)
 struct ShortcutSetupView: View {
     @Environment(AppSettings.self) private var settings
     @State private var testing = false
@@ -142,11 +152,34 @@ struct ShortcutSetupView: View {
     }
 }
 
+#endif
+
 struct OnboardingView: View {
     @Environment(AppSettings.self) private var settings
     @State private var location = LocationPermission()
     @State private var page = 0
 
+    #if os(macOS)
+    var body: some View {
+        if page == 0 {
+            card(icon: "house.lodge", title: "Map your Wi-Fi",
+                 text: "Open a floor plan image, or a project you scanned on your iPhone or iPad. Then carry your Mac around, click where you are, and Glowfield measures the Wi-Fi there.") {
+                Button("Next") { page = 1 }.keyboardShortcut(.defaultAction)
+            }
+        } else {
+            card(icon: "location", title: "Network name access",
+                 text: "macOS only shares your Wi-Fi network's name and access point with apps that have location access. Glowfield doesn't record your location. Signal strength works without it.") {
+                if location.isGranted {
+                    Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Button("Done") { settings.hasOnboarded = true }.keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Allow Location Access") { location.request() }
+                    Button("Not Now") { settings.hasOnboarded = true }.buttonStyle(.borderless)
+                }
+            }
+        }
+    }
+    #else
     var body: some View {
         TabView(selection: $page) {
             card(icon: "house.lodge", title: "Map your Wi-Fi",
@@ -178,6 +211,7 @@ struct OnboardingView: View {
         .tabViewStyle(.page)
         .indexViewStyle(.page(backgroundDisplayMode: .always))
     }
+    #endif
 
     private func card<Actions: View>(icon: String, title: String, text: String, @ViewBuilder actions: () -> Actions) -> some View {
         NavigationStack {

@@ -13,6 +13,7 @@ struct WiFiMapperApp: App {
                 .environment(settings)
                 .environment(network)
                 .environment(SignalBridge.shared)
+                #if os(iOS)
                 .onOpenURL { url in
                     // glowfield://reading?rssi=-61&noise=-92… from a Shortcut's "Open URL" step.
                     // glowfield://shortcut-done is just the x-callback return trip; the reading
@@ -22,9 +23,20 @@ struct WiFiMapperApp: App {
                           let reading = ShortcutPayload.parse(query) else { return }
                     SignalBridge.shared.deliver(reading)
                 }
+                #endif
                 .task { network.start() }
         }
         .modelContainer(for: [ProjectRecord.self, FloorRecord.self, SurveyRecord.self], inMemory: usesSampleData)
+        #if os(macOS)
+        .defaultSize(width: 1080, height: 760)
+        #endif
+
+        #if os(macOS)
+        // Glowfield › Settings…, where Mac apps keep them.
+        Settings {
+            SettingsView().environment(settings).frame(width: 540, height: 680)
+        }
+        #endif
     }
 
     @ViewBuilder
@@ -46,8 +58,26 @@ struct WiFiMapperApp: App {
 }
 
 struct RootView: View {
-    enum AppTab: Hashable {
-        case projects, signal, devices, settings
+    enum AppTab: Hashable, CaseIterable {
+        case projects, signal, devices
+        #if os(iOS)
+        case settings
+        #endif
+
+        var label: some View {
+            switch self {
+            #if os(macOS)
+            case .projects: Label("Projects", systemImage: "house") // The lodge is too wide for a sidebar.
+            #else
+            case .projects: Label("Projects", systemImage: "house.lodge")
+            #endif
+            case .signal: Label("Signal", systemImage: "wifi")
+            case .devices: Label("Devices", systemImage: "network")
+            #if os(iOS)
+            case .settings: Label("Settings", systemImage: "gearshape")
+            #endif
+            }
+        }
     }
 
     @Environment(AppSettings.self) private var settings
@@ -55,22 +85,36 @@ struct RootView: View {
     var projectsPath = NavigationPath()
 
     var body: some View {
-        TabView(selection: $tab) {
-            ProjectsView(path: projectsPath)
-                .tabItem { Label("Projects", systemImage: "house.lodge") }
-                .tag(AppTab.projects)
-            SignalView()
-                .tabItem { Label("Signal", systemImage: "wifi") }
-                .tag(AppTab.signal)
-            DevicesView()
-                .tabItem { Label("Devices", systemImage: "network") }
-                .tag(AppTab.devices)
-            SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
-                .tag(AppTab.settings)
+        #if os(macOS)
+        NavigationSplitView {
+            List(AppTab.allCases, id: \.self, selection: Binding(get: { tab }, set: { tab = $0 ?? tab })) { $0.label }
+                .navigationSplitViewColumnWidth(min: 160, ideal: 190)
+        } detail: {
+            page(tab)
         }
-        .fullScreenCover(isPresented: Binding(get: { !settings.hasOnboarded }, set: { settings.hasOnboarded = !$0 })) {
-            OnboardingView()
+        .frame(minWidth: 820, minHeight: 560)
+        .sheet(isPresented: welcome) { OnboardingView().frame(width: 520, height: 460) }
+        #else
+        TabView(selection: $tab) {
+            ForEach(AppTab.allCases, id: \.self) { t in
+                page(t).tabItem { t.label }.tag(t)
+            }
+        }
+        .fullScreenCover(isPresented: welcome) { OnboardingView() }
+        #endif
+    }
+
+    private var welcome: Binding<Bool> { Binding(get: { !settings.hasOnboarded }, set: { settings.hasOnboarded = !$0 }) }
+
+    @ViewBuilder
+    private func page(_ tab: AppTab) -> some View {
+        switch tab {
+        case .projects: ProjectsView(path: projectsPath)
+        case .signal: SignalView()
+        case .devices: DevicesView()
+        #if os(iOS)
+        case .settings: SettingsView()
+        #endif
         }
     }
 }

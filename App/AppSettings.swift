@@ -43,7 +43,7 @@ final class AppSettings {
     /// Name of the companion Shortcut in the Shortcuts app.
     var shortcutName: String { didSet { defaults.set(shortcutName, forKey: "shortcutName") } }
     var surveyProfile: SpeedTestProfile { didSet { defaults.set(surveyProfile.rawValue, forKey: "surveyProfile") } }
-    /// Router address override; empty means "guess from the Wi-Fi subnet".
+    /// Router address override; empty means "find it automatically".
     var routerAddress: String { didSet { defaults.set(routerAddress, forKey: "routerAddress") } }
     var excellentDBm: Int { didSet { defaults.set(excellentDBm, forKey: "excellentDBm") } }
     var goodDBm: Int { didSet { defaults.set(goodDBm, forKey: "goodDBm") } }
@@ -52,6 +52,15 @@ final class AppSettings {
     /// Seconds between automatic samples in walk mode.
     var walkInterval: Double { didSet { defaults.set(walkInterval, forKey: "walkInterval") } }
     var heatmapCellSize: Double { didSet { defaults.set(heatmapCellSize, forKey: "heatmapCellSize") } }
+
+    /// Whether dBm is available: always on a Mac, only through the Shortcut on iPhone and iPad.
+    var readsSignal: Bool {
+        #if os(macOS)
+        true
+        #else
+        signalSource != .estimate
+        #endif
+    }
 
     var grade: SignalGrade {
         SignalGrade(excellent: excellentDBm, good: goodDBm, fair: fairDBm, weak: weakDBm)

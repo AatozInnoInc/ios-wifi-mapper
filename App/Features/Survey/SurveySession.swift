@@ -339,7 +339,7 @@ final class SurveySession: NSObject {
         lastSample = sample
         if survey.ssid == nil { survey.ssid = m.signal?.ssid }
         persistSamples()
-        if case .shortcutTimedOut = outcome {
+        if case .noReading = outcome {
             statusMessage = settings.signalSource == .handsFree
                 ? "No reading arrived from the Shortcut, so bars are estimated. Double-tap the back of the phone during the test."
                 : "The Shortcut didn't send a reading, so bars are estimated. Check Settings › Signal source."
