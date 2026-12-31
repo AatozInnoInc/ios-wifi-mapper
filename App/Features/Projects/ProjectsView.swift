@@ -70,7 +70,7 @@ struct ProjectsView: View {
                     _ = ProjectRecord.importArchive(archive, into: context)
                     try context.save()
                 } catch ProjectArchive.ImportError.newerFormat(_) {
-                    importError = "This project was exported by a newer version of WiFi Mapper."
+                    importError = "This project was exported by a newer version of Glowfield."
                 } catch {
                     importError = "Couldn't import: \(error.localizedDescription)"
                 }

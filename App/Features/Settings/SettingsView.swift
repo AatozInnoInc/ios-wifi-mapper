@@ -64,7 +64,7 @@ struct SettingsView: View {
                 Section {
                     Button("Show Welcome Again") { settings.hasOnboarded = false }
                 } footer: {
-                    Text("WiFi Mapper keeps scans and measurements on this device. Speed tests talk to Cloudflare's speed-test servers, which see your IP address as with any website.")
+                    Text("Glowfield keeps scans and measurements on this device. Speed tests talk to Cloudflare's speed-test servers, which see your IP address as with any website.")
                 }
             }
             .navigationTitle("Settings")
@@ -91,12 +91,12 @@ struct ShortcutSetupView: View {
     var body: some View {
         List {
             Section {
-                Text("iOS doesn't give apps the Wi-Fi signal strength. Apple's Shortcuts app can read it with its **Get Network Details** action, so WiFi Mapper uses a small Shortcut to pass it along.")
+                Text("iOS doesn't give apps the Wi-Fi signal strength. Apple's Shortcuts app can read it with its **Get Network Details** action, so Glowfield uses a small Shortcut to pass it along.")
             }
 
             if let url = ShortcutRunner.installURL {
                 Section {
-                    Link(destination: url) { Label("Add the WiFi Mapper Shortcut", systemImage: "plus.app") }
+                    Link(destination: url) { Label("Add the Glowfield Shortcut", systemImage: "plus.app") }
                 } footer: {
                     Text("Then come back here and tap Test.")
                 }
@@ -106,7 +106,7 @@ struct ShortcutSetupView: View {
                 step(1, "Open Shortcuts and create a new Shortcut named “\(settings.shortcutName)”.")
                 step(2, "Add **Get Network Details**. Set it to Wi-Fi and RSSI.")
                 step(3, "Add more Get Network Details actions for Noise, Channel Number, TX Rate, RX Rate, Wi-Fi Standard, BSSID and Network Name.")
-                step(4, "Add **Log Wi-Fi Reading** (from WiFi Mapper) and fill each field with the matching result.")
+                step(4, "Add **Log Wi-Fi Reading** (from Glowfield) and fill each field with the matching result.")
                 step(5, "Optional, for hands-free use: Settings › Accessibility › Touch › Back Tap › Double Tap › choose the Shortcut. Or assign it to the Action Button.")
             }
 
@@ -150,13 +150,13 @@ struct OnboardingView: View {
     var body: some View {
         TabView(selection: $page) {
             card(icon: "house.lodge", title: "Map your Wi-Fi",
-                 text: "Walk through your home with the camera. WiFi Mapper builds a floor plan as you go and tests Wi-Fi wherever you tap.") {
+                 text: "Walk through your home with the camera. Glowfield builds a floor plan as you go and tests Wi-Fi wherever you tap.") {
                 Button("Next") { withAnimation { page = 1 } }
             }
             .tag(0)
 
             card(icon: "location", title: "Network name access",
-                 text: "iOS only shares your Wi-Fi network's name and access point with apps that have location access. WiFi Mapper doesn't record your location.") {
+                 text: "iOS only shares your Wi-Fi network's name and access point with apps that have location access. Glowfield doesn't record your location.") {
                 if location.isGranted {
                     Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     Button("Next") { withAnimation { page = 2 } }
@@ -168,7 +168,7 @@ struct OnboardingView: View {
             .tag(1)
 
             card(icon: "antenna.radiowaves.left.and.right", title: "Signal strength in dBm",
-                 text: "Apps can't read signal strength on iOS, but Shortcuts can. Set up the WiFi Mapper Shortcut to record real dBm, or start with estimated bars and set it up later in Settings.") {
+                 text: "Apps can't read signal strength on iOS, but Shortcuts can. Set up the Glowfield Shortcut to record real dBm, or start with estimated bars and set it up later in Settings.") {
                 NavigationLink("Set Up the Shortcut") { ShortcutSetupView() }
                 Button("Use Estimates for Now") { settings.hasOnboarded = true }.buttonStyle(.borderless)
                 Button("Done") { settings.hasOnboarded = true }

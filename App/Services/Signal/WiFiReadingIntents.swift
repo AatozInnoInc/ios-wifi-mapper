@@ -7,7 +7,7 @@ import WiFiMapperCore
 struct LogWiFiReadingIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Wi-Fi Reading"
     static var description = IntentDescription(
-        "Sends the current Wi-Fi signal details to WiFi Mapper. Use it after the \"Get Network Details\" action.")
+        "Sends the current Wi-Fi signal details to Glowfield. Use it after the \"Get Network Details\" action.")
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "RSSI (dBm)")
@@ -49,7 +49,7 @@ struct LogWiFiReadingIntent: AppIntent {
 struct LogWiFiDetailsTextIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Wi-Fi Details (Text)"
     static var description = IntentDescription(
-        "Sends Wi-Fi details to WiFi Mapper as text, e.g. a dictionary with RSSI, Noise, Channel and BSSID.")
+        "Sends Wi-Fi details to Glowfield as text, e.g. a dictionary with RSSI, Noise, Channel and BSSID.")
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Details")

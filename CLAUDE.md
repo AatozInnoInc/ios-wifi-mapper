@@ -1,4 +1,4 @@
-# WiFi Mapper
+# Glowfield
 
 Native SwiftUI iOS 17+ app: scan a building with ARKit/RoomPlan, log Wi-Fi tests at points in AR, then show heatmaps and recommendations. Read `docs/handoff.md` first for current status and next steps; `docs/design.md` is the full design and `docs/architecture.md` the decisions as built.
 
@@ -16,4 +16,4 @@ Native SwiftUI iOS 17+ app: scan a building with ARKit/RoomPlan, log Wi-Fi tests
 - Never use private frameworks (`MobileWiFi` etc.); the app must pass App Store review.
 - Cloudflare speed-test URLs are undocumented; keep them all in `CloudflareSpeedServer`.
 - Signing material (`.p12`, `.mobileprovision`, `.p8`) never goes in the repo; it lives in GitHub secrets.
-- Team `KLZJM4HJLT`, bundle ID `com.aatozinnovations.com.wifimapper`. The CI pipeline is adapted from the sibling repo `ai-project-management`.
+- Team `KLZJM4HJLT`, bundle ID `com.aatozinnovations.com.glowfield`. The CI pipeline is adapted from the sibling repo `ai-project-management`.

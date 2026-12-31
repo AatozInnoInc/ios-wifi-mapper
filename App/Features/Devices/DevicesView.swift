@@ -43,7 +43,7 @@ final class DeviceScanner {
                                "_hap._tcp", "_companion-link._tcp", "_sonos._tcp", "_spotify-connect._tcp", "_ssh._tcp",
                                "_device-info._tcp", "_workstation._tcp", "_matter._tcp", "_http._tcp"]
     /// Web, HTTPS, Apple lockdown (iPhones/iPads), Chromecast, SMB, printers, Sonos.
-    static let probePorts: [UInt16] = [80, 443, 62078, 8008, 445, 9100, 1400]
+    nonisolated static let probePorts: [UInt16] = [80, 443, 62078, 8008, 445, 9100, 1400]
 
     private(set) var services: [Service] = []
     private(set) var hosts: [Host] = []

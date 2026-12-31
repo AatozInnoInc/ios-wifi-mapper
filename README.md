@@ -1,4 +1,4 @@
-# WiFi Mapper
+# Glowfield
 
 A native iOS app that maps a building's Wi-Fi. It works in three steps:
 

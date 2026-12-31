@@ -60,7 +60,7 @@
   - `.github/workflows/core.yml` runs the Core tests on Ubuntu for every push and PR.
   - `.github/workflows/ios.yml` runs on app changes. It builds and tests on a simulator with no signing. On `main`, it then archives and uploads to TestFlight, using the pipeline proven in `ai-project-management`.
 - **Setup (once):**
-  1. Register the App ID `com.aatozinnovations.com.wifimapper` with the **Access WiFi Information** capability.
+  1. Register the App ID `com.aatozinnovations.com.glowfield` with the **Access WiFi Information** capability.
   2. Create the App Store Connect app.
   3. Make an App Store provisioning profile. It must include Access WiFi Information; the workflow checks this.
   4. Add the repo secrets: `BUILD_CERTIFICATE_BASE64`, `CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `PROVISIONING_PROFILE_APPSTORE_BASE64`, `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID` and `APP_STORE_CONNECT_API_KEY_CONTENT`.

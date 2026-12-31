@@ -1,4 +1,4 @@
-# WiFi Mapper: design plan
+# Glowfield: design plan
 
 > The original v1 design, agreed before any code was written. Where the code has since moved on, `architecture.md` records the decisions as built. Status and next steps are in `handoff.md`.
 
@@ -57,7 +57,7 @@ ios-wifi-mapper/
 - **Info.plist:**
   - Usage strings: `NSCameraUsageDescription`, `NSLocationWhenInUseUsageDescription` (required for SSID/BSSID), `NSLocalNetworkUsageDescription`.
   - `NSBonjourServices`; `LSApplicationQueriesSchemes: [shortcuts]`.
-  - URL scheme `wifimapper`; `UIRequiredDeviceCapabilities: [arkit]`.
+  - URL scheme `glowfield`; `UIRequiredDeviceCapabilities: [arkit]`.
 - **No third-party Swift dependencies.** XcodeGen is installed only on the CI runner (`brew install xcodegen`).
 
 ## Feature design
@@ -66,7 +66,7 @@ ios-wifi-mapper/
 - `protocol SignalProvider { func reading() async throws -> SignalReading }`.
   - `SignalReading` fields: rssi, noise, snr, channel, band, txRate, rxRate, standard, bssid, ssid, `source: .measured/.estimated`.
 - **ShortcutsSignalProvider** has two triggers:
-  - **Tap "Measure":** the app opens `shortcuts://x-callback-url/run-shortcut?name=WiFi%20Mapper%20Reading&x-success=wifimapper://reading`. The shortcut runs Get Network Details, then our `LogWiFiReadingIntent`, then returns to the app. ARKit relocalizes after the short interruption.
+  - **Tap "Measure":** the app opens `shortcuts://x-callback-url/run-shortcut?name=Glowfield%20Reading&x-success=glowfield://reading`. The shortcut runs Get Network Details, then our `LogWiFiReadingIntent`, then returns to the app. ARKit relocalizes after the short interruption.
   - **Hands-free:** the same shortcut is bound to Back Tap or the Action Button, so the app never leaves the foreground.
   - Both paths deliver through `LogWiFiReadingIntent: AppIntent` (`openAppWhenRun = false`) to a `SignalBridge` actor. The survey session awaits that actor with a timeout.
 - **EstimatedSignalProvider:** grades from gateway RTT, jitter and throughput. Shows bars only, labelled "est."
@@ -174,7 +174,7 @@ ios-wifi-mapper/
 | M7 | Persistence polish, export (PDF etc.), Devices tab, settings, onboarding, accessibility, App Store privacy labels | Device |
 
 **One-time Apple setup (user):**
-- Register the App ID `com.aatozinnovations.com.wifimapper` with Access WiFi Information enabled.
+- Register the App ID `com.aatozinnovations.com.glowfield` with Access WiFi Information enabled.
 - Create the App Store Connect app and an App Store provisioning profile.
 - Add the same seven repo secrets the sibling workflow uses.
 - Create a GitHub repo for this project.

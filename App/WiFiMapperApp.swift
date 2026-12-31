@@ -14,10 +14,10 @@ struct WiFiMapperApp: App {
                 .environment(network)
                 .environment(SignalBridge.shared)
                 .onOpenURL { url in
-                    // wifimapper://reading?rssi=-61&noise=-92… from a Shortcut's "Open URL" step.
-                    // wifimapper://shortcut-done is just the x-callback return trip; the reading
+                    // glowfield://reading?rssi=-61&noise=-92… from a Shortcut's "Open URL" step.
+                    // glowfield://shortcut-done is just the x-callback return trip; the reading
                     // itself arrives through the App Intent.
-                    guard url.scheme == "wifimapper", url.host() == "reading",
+                    guard url.scheme == "glowfield", url.host() == "reading",
                           let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery,
                           let reading = ShortcutPayload.parse(query) else { return }
                     SignalBridge.shared.deliver(reading)

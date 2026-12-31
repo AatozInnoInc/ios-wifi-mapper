@@ -56,7 +56,7 @@ final class AppSettings {
         units = UnitSystem(rawValue: d.string(forKey: "units") ?? "")
             ?? (Locale.current.measurementSystem == .us ? .imperial : .metric)
         signalSource = SignalSourcePreference(rawValue: d.string(forKey: "signalSource") ?? "") ?? .estimate
-        shortcutName = d.string(forKey: "shortcutName") ?? "WiFi Mapper Reading"
+        shortcutName = d.string(forKey: "shortcutName") ?? "Glowfield Reading"
         surveyProfile = SpeedTestProfile(rawValue: d.string(forKey: "surveyProfile") ?? "") ?? .quick
         routerAddress = d.string(forKey: "routerAddress") ?? ""
         let g = SignalGrade.standard

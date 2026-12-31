@@ -65,12 +65,12 @@ final class SignalBridgeTests: XCTestCase {
     }
 
     func testShortcutURL() throws {
-        let url = try XCTUnwrap(ShortcutRunner.runURL(name: "WiFi Mapper Reading"))
+        let url = try XCTUnwrap(ShortcutRunner.runURL(name: "Glowfield Reading"))
         let c = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
         XCTAssertEqual(c.scheme, "shortcuts")
         XCTAssertEqual(c.host, "x-callback-url")
-        XCTAssertEqual(c.queryItems?.first { $0.name == "name" }?.value, "WiFi Mapper Reading")
-        XCTAssertEqual(c.queryItems?.first { $0.name == "x-success" }?.value, "wifimapper://shortcut-done")
+        XCTAssertEqual(c.queryItems?.first { $0.name == "name" }?.value, "Glowfield Reading")
+        XCTAssertEqual(c.queryItems?.first { $0.name == "x-success" }?.value, "glowfield://shortcut-done")
     }
 }
 

@@ -70,7 +70,7 @@ struct ExportView: View {
                 out.append(url)
             }
             if includeProject {
-                let url = dir.appending(path: "\(base).wifimapper.json")
+                let url = dir.appending(path: "\(base).glowfield.json")
                 try project.archive.encoded().write(to: url)
                 out.append(url)
             }

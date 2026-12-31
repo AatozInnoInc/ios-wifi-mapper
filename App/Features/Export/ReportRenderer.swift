@@ -10,6 +10,8 @@ enum ReportRenderer {
 
     static func render(project: ProjectRecord, settings: AppSettings, to url: URL) throws {
         var pages: [AnyView] = []
+        // Read once here: the helper below isn't on the main actor, and settings are.
+        let heatmapOptions = HeatmapOptions(cellSize: settings.heatmapCellSize)
         let floors = project.sortedFloors
         let analyses = floors.map { f -> FloorAnalysis in
             let samples = f.sortedSurveys.last?.samples ?? []
@@ -17,11 +19,11 @@ enum ReportRenderer {
                 plan: f.plan, samples: samples, accessPoints: f.accessPoints, grade: settings.grade,
                 subscribedDownloadMbps: project.subscribedDownloadMbps, floorY: f.floorY, units: settings.units))
             let rssiPts = samples.compactMap { s in Metric.rssi.value(of: s).map { (point: s.planPoint, value: $0) } }
-            let rssiGrid = Heatmap.interpolate(rssiPts, plan: f.plan, options: HeatmapOptions(cellSize: settings.heatmapCellSize))
+            let rssiGrid = Heatmap.interpolate(rssiPts, plan: f.plan, options: heatmapOptions)
             let report = FloorReport.make(plan: f.plan, samples: samples, rssiHeatmap: rssiGrid, grade: settings.grade)
             func layer(_ m: Metric) -> MapLayer? {
                 let pts = samples.compactMap { s in m.value(of: s).map { (point: s.planPoint, value: $0) } }
-                guard let g = Heatmap.interpolate(pts, plan: f.plan, options: HeatmapOptions(cellSize: settings.heatmapCellSize)),
+                guard let g = Heatmap.interpolate(pts, plan: f.plan, options: heatmapOptions),
                       let img = HeatmapImage.make(g, metric: m) else { return nil }
                 return MapLayer(image: img, bounds: g.bounds)
             }
@@ -42,14 +44,14 @@ enum ReportRenderer {
         }
 
         var box = CGRect(origin: .zero, size: pageSize)
-        guard let pdf = CGContext(url as CFURL, mediaBox: &box, [kCGPDFContextCreator as String: "WiFi Mapper"] as CFDictionary) else {
+        guard let pdf = CGContext(url as CFURL, mediaBox: &box, [kCGPDFContextCreator as String: "Glowfield"] as CFDictionary) else {
             throw CocoaError(.fileWriteUnknown)
         }
         for (i, page) in pages.enumerated() {
             let content = page
                 .frame(width: pageSize.width, height: pageSize.height, alignment: .top)
                 .overlay(alignment: .bottom) {
-                    Text("WiFi Mapper · \(project.name) · page \(i + 1) of \(pages.count)")
+                    Text("Glowfield · \(project.name) · page \(i + 1) of \(pages.count)")
                         .font(.system(size: 8))
                         .foregroundStyle(.secondary)
                         .padding(.bottom, 14)
@@ -150,7 +152,7 @@ private struct SummaryPage: View {
                 }
             }
             Spacer()
-            Text("Signal strength is measured with the WiFi Mapper Shortcut where available; points marked “est.” are estimated from latency and speed. Speed tests use Cloudflare’s network.")
+            Text("Signal strength is measured with the Glowfield Shortcut where available; points marked “est.” are estimated from latency and speed. Speed tests use Cloudflare’s network.")
                 .font(.system(size: 7))
                 .foregroundStyle(.secondary)
         }

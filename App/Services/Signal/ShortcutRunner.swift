@@ -16,9 +16,9 @@ enum ShortcutRunner {
         c.path = "/run-shortcut"
         c.queryItems = [
             URLQueryItem(name: "name", value: name),
-            URLQueryItem(name: "x-success", value: "wifimapper://shortcut-done"),
-            URLQueryItem(name: "x-cancel", value: "wifimapper://shortcut-cancel"),
-            URLQueryItem(name: "x-error", value: "wifimapper://shortcut-error"),
+            URLQueryItem(name: "x-success", value: "glowfield://shortcut-done"),
+            URLQueryItem(name: "x-cancel", value: "glowfield://shortcut-cancel"),
+            URLQueryItem(name: "x-error", value: "glowfield://shortcut-error"),
         ]
         return c.url
     }
