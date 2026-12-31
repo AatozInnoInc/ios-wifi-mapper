@@ -1,0 +1,67 @@
+name: Outside pull requests
+
+# Builds and tests forks' pull requests on GitHub's own Mac runners, once a maintainer approves the run. This repo has
+# no secrets and no self-hosted runner, so a fork's code never gets near either (docs/architecture.md, ADR-7).
+# Branches in this repo are built by the private pipeline instead.
+on:
+  pull_request:
+    paths:
+      - "App/**"
+      - "AppTests/**"
+      - "Packages/**"
+      - "project.yml"
+      - ".github/workflows/outside-prs.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outside-prs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build and test
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Use the newest Xcode
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build and test
+        run: |
+          set -euo pipefail
+          # Simulator names change with each Xcode; take an iPhone on the newest runtime.
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS"))
+             | {v: (.key | split("iOS-")[1] | split("-") | map(tonumber? // empty)), d: .value[]}
+             | select(.d.name | startswith("iPhone"))] | sort_by(.v) | last | .d.udid')
+          xcodebuild test -project WiFiMapper.xcodeproj -scheme WiFiMapper -destination "id=$udid" \
+            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || {
+              grep -E "error:|Test Case.*failed|\*\* " build.log || tail -50 build.log
+              exit 1
+            }
+          grep -E "Executed|\*\* " build.log
+
+      - name: Keep the build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build.log
+          retention-days: 7
