@@ -94,7 +94,7 @@ public enum InsightEngine {
             recs.append(Recommendation(
                 id: "no-dbm", severity: .info, title: "Signal strength is estimated",
                 detail: "No measured dBm readings yet, so bars are estimated from latency and speed.",
-                action: "Install the WiFi Mapper Shortcut in Settings to record real signal strength."))
+                action: "Install the Glowfield Shortcut in Settings to record real signal strength."))
         }
 
         // Model and AP positions.

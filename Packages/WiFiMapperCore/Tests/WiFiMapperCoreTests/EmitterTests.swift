@@ -23,6 +23,12 @@ private let tiAddress = HardwareAddress("00:AA:FD:12:34:56")!
         #expect(HardwareAddress(text) == nil)
     }
 
+    /// Fullwidth digits, as Japanese keyboards type them, count as hex digits to Swift but can't be converted.
+    @Test(arguments: ["\u{FF10}\u{FF10}:aa:fd:12:34:56", "\u{FF10}\u{FF10}AAFD123456"])
+    func rejectsFullwidthDigits(_ text: String) {
+        #expect(HardwareAddress(text) == nil)
+    }
+
     @Test func parsesExtendedAddresses() throws {
         let a = try #require(HardwareAddress("00:12:4B:00:01:02:03:04"))
         #expect(a.isExtended)
@@ -225,6 +231,13 @@ private let tiAddress = HardwareAddress("00:AA:FD:12:34:56")!
         #expect(estimate.position.distance(to: emitter) < 1)
         #expect(estimate.uncertainty >= session.cellSize && estimate.uncertainty <= 6)
         #expect(session.samples.count < path.count) // averaged per square
+    }
+
+    @Test func ignoresBluetoothsNoReadingValue() {
+        var session = FindSession(target: FindTarget(name: "Lamp"), emitterID: "a")
+        #expect(session.record(EmitterObservation(emitterID: "a", rssi: 127, position: [0, 1, 0])) == nil)
+        #expect(session.filter.value == nil)
+        #expect(session.samples.isEmpty)
     }
 
     @Test func needsEnoughGroundCovered() {

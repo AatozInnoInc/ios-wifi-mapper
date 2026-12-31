@@ -1,4 +1,4 @@
-# WiFi Mapper: design plan
+# Glowfield: design plan
 
 > The original v1 design, agreed before any code was written. Where the code has since moved on, `architecture.md` records the decisions as built. Status and next steps are in `handoff.md`.
 
@@ -41,7 +41,7 @@ ios-wifi-mapper/
     Tests/WiFiMapperCoreTests/
   AppTests/                        # XCTest on simulator (non-AR logic, view models)
   .github/workflows/core.yml       # ubuntu: swift test on Packages/WiFiMapperCore (cheap, every push/PR)
-  .github/workflows/ios.yml        # macOS: xcodegen → test → archive → TestFlight (App/** changes + manual)
+  .github/workflows/outside-prs.yml  # macOS: build and test forks' pull requests (architecture.md, ADR-7)
   docs/architecture.md             # ADRs, same style as ai-project-management/docs/architecture.md
 ```
 
@@ -57,7 +57,7 @@ ios-wifi-mapper/
 - **Info.plist:**
   - Usage strings: `NSCameraUsageDescription`, `NSLocationWhenInUseUsageDescription` (required for SSID/BSSID), `NSLocalNetworkUsageDescription`.
   - `NSBonjourServices`; `LSApplicationQueriesSchemes: [shortcuts]`.
-  - URL scheme `wifimapper`; `UIRequiredDeviceCapabilities: [arkit]`.
+  - URL scheme `glowfield`; `UIRequiredDeviceCapabilities: [arkit]`.
 - **No third-party Swift dependencies.** XcodeGen is installed only on the CI runner (`brew install xcodegen`).
 
 ## Feature design
@@ -66,7 +66,7 @@ ios-wifi-mapper/
 - `protocol SignalProvider { func reading() async throws -> SignalReading }`.
   - `SignalReading` fields: rssi, noise, snr, channel, band, txRate, rxRate, standard, bssid, ssid, `source: .measured/.estimated`.
 - **ShortcutsSignalProvider** has two triggers:
-  - **Tap "Measure":** the app opens `shortcuts://x-callback-url/run-shortcut?name=WiFi%20Mapper%20Reading&x-success=wifimapper://reading`. The shortcut runs Get Network Details, then our `LogWiFiReadingIntent`, then returns to the app. ARKit relocalizes after the short interruption.
+  - **Tap "Measure":** the app opens `shortcuts://x-callback-url/run-shortcut?name=Glowfield%20Reading&x-success=glowfield://reading`. The shortcut runs Get Network Details, then our `LogWiFiReadingIntent`, then returns to the app. ARKit relocalizes after the short interruption.
   - **Hands-free:** the same shortcut is bound to Back Tap or the Action Button, so the app never leaves the foreground.
   - Both paths deliver through `LogWiFiReadingIntent: AppIntent` (`openAppWhenRun = false`) to a `SignalBridge` actor. The survey session awaits that actor with a timeout.
 - **EstimatedSignalProvider:** grades from gateway RTT, jitter and throughput. Shows bars only, labelled "est."
@@ -160,6 +160,17 @@ ios-wifi-mapper/
   - USDZ model; SVG and DXF blueprint.
 - **Settings:** units (metric/imperial), signal thresholds, test profile durations, router IP override, and Shortcut setup and check.
 
+## Find mode and platforms
+
+Added after v1. The platform limits are in `architecture.md`, ADR-6.
+
+- **Platforms:** iPhone, iPad and a native Mac app (macOS 14+) under one App Store listing. AR survey and room scanning stay on iPhone and iPad. The Mac measures real dBm itself, so it can survey a floor by tapping a plan, without the Shortcut.
+- **Pick a target:** by address, by name, or from the Devices tab. Candidates are ranked, each with its reasons.
+- **Follow it:** a warmer/colder meter with clicks and haptics. On iPhone, the likely spot appears as a pin in AR with an uncertainty ring. Without AR, tap where you are on a plan.
+- **Network devices:** alerts when one goes offline or comes back, for unplugging things one at a time, and a "located" mark.
+- **Look:** new screens use a synthwave theme. Restyling the existing ones is separate work.
+- **Later:** a Linux command-line tool, a plug-in radio receiver, and Vision Pro.
+
 ## Milestones (execution order)
 
 | # | Deliverable | Runs/tests on |
@@ -174,10 +185,9 @@ ios-wifi-mapper/
 | M7 | Persistence polish, export (PDF etc.), Devices tab, settings, onboarding, accessibility, App Store privacy labels | Device |
 
 **One-time Apple setup (user):**
-- Register the App ID `com.aatozinnovations.com.wifimapper` with Access WiFi Information enabled.
-- Create the App Store Connect app and an App Store provisioning profile.
-- Add the same seven repo secrets the sibling workflow uses.
-- Create a GitHub repo for this project.
+- Register the App ID `com.aatozinnovations.com.glowfield` with Access Wi-Fi Information and Network Topology Observation.
+- Create the App Store Connect app, for iOS and macOS.
+- Signing secrets go in the private pipeline, never in this repo (`architecture.md`, ADR-7).
 
 ## Verification
 
@@ -189,7 +199,7 @@ ios-wifi-mapper/
   - the propagation fit recovering a known AP position and exponent from synthetic samples;
   - rule-engine cases (ISP bottleneck, bufferbloat, dead zone);
   - DXF/SVG golden files.
-- **App:** `xcodebuild test` on an iOS simulator in `ios.yml` covers view models, persistence round-trips, and the speed-test parser against a stubbed `URLProtocol`.
+- **App:** `xcodebuild test` on an iOS simulator covers view models, persistence round-trips, and the speed-test parser against a stubbed `URLProtocol`.
 - **Device end-to-end (TestFlight build, LiDAR iPhone):**
   1. Install the Shortcut; the setup check shows a measured dBm.
   2. Scan two adjacent rooms in one session and check the merged 2D blueprint against tape-measured wall lengths (target within about 5%).

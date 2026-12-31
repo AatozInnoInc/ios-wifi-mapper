@@ -20,7 +20,7 @@ public struct HardwareAddress: Hashable, Comparable, Sendable, CustomStringConve
         var out: [UInt8] = []
         if s.contains(where: { separators.contains($0) }) {
             for group in s.split(omittingEmptySubsequences: false, whereSeparator: { separators.contains($0) }) {
-                guard group.allSatisfy(\.isHexDigit) else { return nil }
+                guard group.allSatisfy(Self.isHexDigit) else { return nil }
                 switch group.count {
                 case 1, 2:
                     out.append(UInt8(group, radix: 16)!)
@@ -32,7 +32,7 @@ public struct HardwareAddress: Hashable, Comparable, Sendable, CustomStringConve
                 }
             }
         } else {
-            guard s.count == 12 || s.count == 16, s.allSatisfy(\.isHexDigit) else { return nil }
+            guard s.count == 12 || s.count == 16, s.allSatisfy(Self.isHexDigit) else { return nil }
             var i = s.startIndex
             while i < s.endIndex {
                 let j = s.index(i, offsetBy: 2)
@@ -85,6 +85,9 @@ public struct HardwareAddress: Hashable, Comparable, Sendable, CustomStringConve
     public func sharesBlock(with other: HardwareAddress) -> Bool {
         bytes.count == other.bytes.count && bytes.dropLast() == other.bytes.dropLast()
     }
+
+    /// `Character.isHexDigit` alone also accepts fullwidth digits, which `UInt8(_:radix:)` can't read.
+    private static func isHexDigit(_ c: Character) -> Bool { c.isASCII && c.isHexDigit }
 
     private static func hex(_ b: UInt8) -> String {
         let s = String(b, radix: 16)

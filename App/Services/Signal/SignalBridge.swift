@@ -3,7 +3,7 @@ import Observation
 import WiFiMapperCore
 
 /// Where measured readings arrive. The companion Shortcut calls an App Intent (or opens a
-/// wifimapper:// URL), which delivers here; whoever is waiting for a reading gets it.
+/// glowfield:// URL), which delivers here; whoever is waiting for a reading gets it.
 @MainActor
 @Observable
 final class SignalBridge {

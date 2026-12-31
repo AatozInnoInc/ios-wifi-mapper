@@ -39,6 +39,6 @@ enum FileStore {
     static func safeName(_ s: String) -> String {
         let cleaned = s.map { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" ? $0 : "_" }
         let out = String(cleaned).trimmingCharacters(in: .whitespaces)
-        return out.isEmpty ? "WiFi Mapper" : out
+        return out.isEmpty ? "Glowfield" : out
     }
 }

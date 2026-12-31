@@ -17,6 +17,12 @@ final class NetworkMonitor {
     func start() {
         guard !started else { return }
         started = true
+        #if DEBUG
+        if ScreenshotMode.isOn {
+            (isConnected, isWiFi) = (true, true)
+            return
+        }
+        #endif
         monitor.pathUpdateHandler = { [weak self] path in
             let connected = path.status == .satisfied
             let wifi = path.usesInterfaceType(.wifi)
@@ -66,12 +72,18 @@ enum NetworkInfo {
     /// SSID and BSSID. iOS only shares these with apps that have location permission and the
     /// Access Wi-Fi Information entitlement. Signal strength is never filled in here.
     static func currentWiFi() async -> (ssid: String?, bssid: String?) {
+        #if DEBUG
+        if ScreenshotMode.isOn { return (SampleData.ssid, SampleData.bssid) }
+        #endif
         let network = await NEHotspotNetwork.fetchCurrent()
         return (network?.ssid, network?.bssid)
     }
 
     /// The Wi-Fi interface's IPv4 address (en0).
     static func wifiAddress() -> WiFiAddress? {
+        #if DEBUG
+        if ScreenshotMode.isOn { return SampleData.address }
+        #endif
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }
         defer { freeifaddrs(ifaddr) }
@@ -112,7 +124,12 @@ final class LocationPermission: NSObject, CLLocationManagerDelegate {
         manager.delegate = self
     }
 
-    var isGranted: Bool { status == .authorizedWhenInUse || status == .authorizedAlways }
+    var isGranted: Bool {
+        #if DEBUG
+        if ScreenshotMode.isOn { return true }
+        #endif
+        return status == .authorizedWhenInUse || status == .authorizedAlways
+    }
 
     func request() { manager.requestWhenInUseAuthorization() }
 

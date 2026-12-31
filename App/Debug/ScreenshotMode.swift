@@ -1,0 +1,72 @@
+#if DEBUG
+import SwiftData
+import SwiftUI
+import WiFiMapperCore
+
+/// Screenshot runs launch a Debug build with SCREENSHOT_ROUTE naming one screen. The app then opens that screen
+/// on sample data, held in memory, and touches neither the network nor saved projects, so a picture never shows a
+/// real network, device or home. Release builds, which is what TestFlight gets, contain none of this.
+enum ScreenshotMode {
+    static let route = ProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]
+    static var isOn: Bool { route != nil }
+    /// A stopped clock, so dates don't change the pictures from one day to the next.
+    static let now = Date(timeIntervalSince1970: 1_781_535_600) // 2026-06-15 15:00 UTC
+
+    /// Preferences that start empty on every launch and leave the user's own alone.
+    static func freshDefaults() -> UserDefaults {
+        let name = "screenshots"
+        let d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name)
+        d.set(true, forKey: "hasOnboarded")
+        d.set(UnitSystem.metric.rawValue, forKey: "units")
+        d.set(SignalSourcePreference.shortcut.rawValue, forKey: "signalSource")
+        return d
+    }
+}
+
+/// Opens the screen named by SCREENSHOT_ROUTE.
+struct ScreenshotRoot: View {
+    let route: String
+    @Environment(\.modelContext) private var context
+    @State private var project: ProjectRecord?
+
+    var body: some View {
+        Group {
+            if let project, let floor = project.sortedFloors.first {
+                screen(project, floor)
+            } else {
+                Color.clear
+            }
+        }
+        .task {
+            for r in SampleData.signalHistory { SignalBridge.shared.deliver(r) }
+            project = ProjectRecord.importArchive(SampleData.project, into: context)
+        }
+        .task { await FullPageCapture.serve() }
+    }
+
+    @ViewBuilder
+    private func screen(_ project: ProjectRecord, _ floor: FloorRecord) -> some View {
+        switch route {
+        case "projects": RootView()
+        case "project": RootView(projectsPath: NavigationPath([project]))
+        case "floor": RootView(projectsPath: path(project, floor))
+        case "signal": RootView(tab: .signal)
+        case "devices": RootView(tab: .devices)
+        case "settings": RootView(tab: .settings)
+        case "insights": NavigationStack { InsightsView(floor: floor, survey: floor.sortedSurveys.last) }
+        case "compare": NavigationStack { CompareView(floor: floor) }
+        case "export": NavigationStack { ExportView(project: project) }
+        case "shortcut": NavigationStack { ShortcutSetupView() }
+        case "welcome": OnboardingView()
+        default: Text("No screenshot route named “\(route)”.")
+        }
+    }
+
+    private func path(_ project: ProjectRecord, _ floor: FloorRecord) -> NavigationPath {
+        var p = NavigationPath([project])
+        p.append(floor)
+        return p
+    }
+}
+#endif

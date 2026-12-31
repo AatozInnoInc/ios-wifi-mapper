@@ -122,8 +122,11 @@ public struct SurveyComparison: Sendable {
             guard let before, let after else { return nil }
             return after - before
         }
-        /// Whether the change is an improvement for this metric.
-        public var improved: Bool? { change.map { metric.higherIsBetter ? $0 > 0 : $0 < 0 } }
+        /// Whether the change is an improvement for this metric; nil when nothing changed.
+        public var improved: Bool? {
+            guard let change, change != 0 else { return nil }
+            return (change > 0) == metric.higherIsBetter
+        }
     }
 
     public var deltas: [Delta]

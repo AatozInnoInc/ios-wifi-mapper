@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import Network
+import os
 import WiFiMapperCore
 
 /// Round trips to the router. Router latency isolates the Wi-Fi hop: if it's slow or jittery while the
@@ -112,17 +113,18 @@ enum TCPProbe {
         await withCheckedContinuation { (c: CheckedContinuation<Double?, Never>) in
             let conn = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
             let start = DispatchTime.now().uptimeNanoseconds
-            let lock = NSLock()
-            var done = false
-            func finish(_ value: Double?) {
-                lock.lock()
-                defer { lock.unlock() }
-                guard !done else { return }
-                done = true
+            // The handshake, a failure and the timeout race on different queues; only the first may answer.
+            let answered = OSAllocatedUnfairLock(initialState: false)
+            @Sendable func finish(_ value: Double?) {
+                let isFirst = answered.withLock { done in
+                    defer { done = true }
+                    return !done
+                }
+                guard isFirst else { return }
                 conn.cancel()
                 c.resume(returning: value)
             }
-            func elapsed() -> Double { Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6 }
+            @Sendable func elapsed() -> Double { Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6 }
             conn.stateUpdateHandler = { state in
                 switch state {
                 case .ready:

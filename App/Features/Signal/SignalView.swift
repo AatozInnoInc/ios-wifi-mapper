@@ -12,6 +12,12 @@ final class SpeedHistoryStore {
     private let url = URL.documentsDirectory.appending(path: "speed-history.json")
 
     private init() {
+        #if DEBUG
+        if ScreenshotMode.isOn {
+            results = SampleData.speedHistory
+            return
+        }
+        #endif
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
         results = (try? d.decode([SpeedTestResult].self, from: Data(contentsOf: url))) ?? []
@@ -173,11 +179,21 @@ struct SignalView: View {
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             if let t = r?.timestamp {
-                Text("Updated \(t.formatted(.relative(presentation: .named)))").font(.caption2).foregroundStyle(.secondary)
+                Text("Updated \(relative(t))").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
+    }
+
+    private func relative(_ time: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.dateTimeStyle = .named
+        var now = Date()
+        #if DEBUG
+        if ScreenshotMode.isOn { now = ScreenshotMode.now }
+        #endif
+        return f.localizedString(for: time, relativeTo: now)
     }
 
     private func refreshNetwork() async {
@@ -206,6 +222,12 @@ struct SignalView: View {
 
     /// Pings the router once a second while the tab is visible.
     private func pingLoop() async {
+        #if DEBUG
+        if ScreenshotMode.isOn {
+            routerRTTs = SampleData.routerRTTs
+            return
+        }
+        #endif
         while !Task.isCancelled {
             if network.isWiFi, let router = NetworkInfo.routerAddress(settings: settings) {
                 let r = await RouterPinger.ping(host: router, count: 1)
