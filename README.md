@@ -16,7 +16,7 @@ A native iOS app that maps a building's Wi-Fi. It works in three steps:
 
 | Path | What |
 |---|---|
-| `Packages/WiFiMapperCore` | Pure Swift package, builds and tests on Linux: geometry, RoomPlan projection, heatmaps, propagation model, placement optimizer, recommendations, scoring, CSV/SVG/DXF/JSON exporters. |
+| `Packages/WiFiMapperCore` | Pure Swift package, builds and tests on Linux: geometry, RoomPlan projection, heatmaps, propagation model, placement optimizer, recommendations, scoring, CSV/SVG/DXF/JSON exporters, and device finding (hardware addresses, maker registries, candidate matching, signal smoothing, location estimates). `scripts/update-registries.sh` refreshes the maker registries. |
 | `App/` | The SwiftUI app: ARKit/RoomPlan/RealityKit survey, Cloudflare speed test, router ping, Shortcuts signal bridge, SwiftData persistence, PDF reports. |
 | `AppTests/` | XCTest suite run on the simulator in CI. |
 | `project.yml` | XcodeGen spec; the Xcode project is generated from it and not committed. |

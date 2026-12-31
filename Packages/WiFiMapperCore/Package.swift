@@ -10,7 +10,8 @@ let package = Package(
         .library(name: "WiFiMapperCore", targets: ["WiFiMapperCore"]),
     ],
     targets: [
-        .target(name: "WiFiMapperCore"),
+        // Maker registries (IEEE address prefixes, Bluetooth company IDs); scripts/update-registries.sh refreshes them.
+        .target(name: "WiFiMapperCore", resources: [.process("Resources")]),
         .testTarget(name: "WiFiMapperCoreTests", dependencies: ["WiFiMapperCore"]),
     ]
 )

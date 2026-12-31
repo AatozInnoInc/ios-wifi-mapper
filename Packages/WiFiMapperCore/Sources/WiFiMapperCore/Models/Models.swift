@@ -55,11 +55,10 @@ public struct SignalReading: Codable, Hashable, Sendable {
 }
 
 public enum BSSID {
-    /// Lower-case, colon-separated, zero-padded ("0:1b:2c:…" → "00:1b:2c:…").
+    /// Lower-case, colon-separated, zero-padded ("0:1b:2c:…" or "001B2C…" → "00:1b:2c:…"). Text that isn't a
+    /// hardware address is just lower-cased.
     public static func normalize(_ raw: String) -> String {
-        let parts = raw.lowercased().split(whereSeparator: { $0 == ":" || $0 == "-" })
-        guard parts.count == 6 else { return raw.lowercased() }
-        return parts.map { $0.count == 1 ? "0" + $0 : String($0) }.joined(separator: ":")
+        HardwareAddress(raw)?.description ?? raw.lowercased()
     }
 }
 
