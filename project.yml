@@ -113,6 +113,7 @@ targets:
           - "*.entitlements"
           # Scanning and AR need an iPhone or iPad, and the Mac reads signal strength without the Shortcut.
           - "Features/Survey"
+          - "Features/Find/FindARView.swift"
           - "Services/Spatial"
           - "Services/Signal/ShortcutRunner.swift"
           - "Services/Signal/WiFiReadingIntents.swift"

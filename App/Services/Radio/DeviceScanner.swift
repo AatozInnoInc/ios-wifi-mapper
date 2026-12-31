@@ -41,6 +41,7 @@ final class DeviceScanner {
         var address: HardwareAddress?
         var id: String { ip }
 
+        var emitter: Emitter { Emitter(kind: .networkHost, platformID: ip, address: address, name: hostname, ipAddress: ip) }
         var maker: String? { address.flatMap(OUIRegistry.shared.maker(for:)) }
         /// The most lasting thing known about it, since routers hand out IPs anew.
         var lastingID: String { address?.description ?? hostname ?? ip }

@@ -1,0 +1,33 @@
+import SwiftUI
+
+/// The synthwave look of the Find screens: neon on deep violet, always dark.
+enum Theme {
+    static let ink = Color(red: 0.07, green: 0.03, blue: 0.18)
+    static let violet = Color(red: 0.22, green: 0.08, blue: 0.42)
+    static let cyan = Color(red: 0.13, green: 0.88, blue: 1)
+    static let purple = Color(red: 0.62, green: 0.36, blue: 1)
+    static let pink = Color(red: 1, green: 0.22, blue: 0.60)
+    static let orange = Color(red: 1, green: 0.60, blue: 0.26)
+
+    static let background = LinearGradient(colors: [ink, violet], startPoint: .top, endPoint: .bottom)
+    /// Cold to hot.
+    static let heat = Gradient(colors: [cyan, purple, pink, orange])
+
+    static func heat(at closeness: Double) -> Color {
+        closeness < 0.3 ? cyan : closeness < 0.55 ? purple : closeness < 0.85 ? pink : orange
+    }
+}
+
+extension View {
+    func synthwave() -> some View {
+        background(Theme.background.ignoresSafeArea())
+            .environment(\.colorScheme, .dark)
+            .tint(Theme.pink)
+    }
+
+    func neonCard() -> some View {
+        padding(14)
+            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.12)) }
+    }
+}

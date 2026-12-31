@@ -4,7 +4,7 @@ import Foundation
 public struct FindEstimate: Hashable, Sendable {
     public var position: PlanPoint
     /// Metres from `position` within which another spot explains the readings almost as well (RMS error
-    /// within 1 dB of the best). Shown as a ring around the pin.
+    /// within 1 dB of the best), and never less than `FindSession.bestCase`. Shown as a ring around the pin.
     public var uncertainty: Double
     public var fit: PathLossFit
 }
@@ -31,6 +31,10 @@ public struct FindSession: Sendable {
     }
 
     private var cells: [CellKey: Cell] = [:]
+
+    /// Indoors, reflections off walls, metal and people shift a signal by several dB, so however well the readings
+    /// happen to fit, nothing closer than this (metres) can be promised.
+    public static let bestCase = 1.5
 
     /// Bluetooth radios report 127 when they have no reading, which would otherwise look like a perfect signal.
     private static let noReading = 127
@@ -70,6 +74,10 @@ public struct FindSession: Sendable {
         cells = [:]
     }
 
+    /// Forgets where readings were taken but keeps the meter going, for switching between AR and a plan, whose
+    /// coordinates have nothing to do with each other.
+    public mutating func forgetPositions() { cells = [:] }
+
     /// The averaged readings the estimate works from, one per visited square.
     public var samples: [(point: PlanPoint, rssi: Double)] {
         cells.sorted { ($0.key.y, $0.key.x) < ($1.key.y, $1.key.x) }.map { _, c in
@@ -84,7 +92,7 @@ public struct FindSession: Sendable {
         let s = samples
         guard let best = APLocator.locate(samples: s, plan: plan) else { return nil }
         let reach = 6.0, step = 0.5
-        var radius = cellSize
+        var radius = Self.bestCase
         for dy in stride(from: -reach, through: reach, by: step) {
             for dx in stride(from: -reach, through: reach, by: step) {
                 let d = (dx * dx + dy * dy).squareRoot()
