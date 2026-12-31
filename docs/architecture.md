@@ -63,10 +63,12 @@
 | Wi-Fi access points | Only the joined one, through the Shortcut | All, with live dBm (CoreWLAN) |
 | Bluetooth LE | Live signal; the address is hidden behind a per-app UUID | Same |
 | Classic Bluetooth | No | Yes, with real addresses (IOBluetooth) |
-| Devices on the network | IP address, maker and name; hardware address on OS 27 and later | Same |
+| Devices on the network | IP address and name | Same, plus the hardware address and maker when macOS gives them out |
 | Zigbee, Z-Wave, Thread and other radios | No | No, until a plug-in receiver is supported |
 
 - **Rules:** never show a Bluetooth LE UUID as a hardware address, and never suggest the app can hear a radio it can't. Network devices have no signal to follow, so they get offline and online alerts instead.
+- **Hardware addresses of network devices:** Mac only. Answers on Apple's developer forums say iOS 27 keeps them hidden whatever entitlement an app has, so the iPhone app doesn't ask for Topology Observation. On macOS 27, `NeighbourTable` gets them only with that entitlement, which the Mac app doesn't have yet. Until then it lists devices without them.
+- **Structure:** each source is a `RadioScanner` that listens only while something reads its stream. `RadioModel` collects what they hear in an `EmitterCatalog` and refreshes the screen twice a second.
 
 ## ADR-7: Builds and secrets live outside this public repo
 
@@ -84,12 +86,12 @@
 - **Signal:** `MacSignal` reads CoreWLAN, and a test point uses the middle one of five readings taken over a second. The channel's band comes with it (`SignalReading.knownBand`), so 6 GHz isn't mistaken for 5 GHz.
 - **Surveys:** every plan is surveyed by clicking where you are (`ManualSurveyView`). Tests need the Mac to be using Wi-Fi, because over Ethernet they'd measure the cable.
 - **Router:** the system says where it is (`NWPath.gateways` for Wi-Fi) on every platform. The first address on the subnet is only a fallback.
-- **Entitlements:** sandbox, outgoing connections, location (for the network's name) and files the user picks. Bluetooth and Topology Observation come with Find mode, which needs them.
+- **Entitlements:** sandbox, outgoing connections, location (for the network's name) and files the user picks. Bluetooth is there for Find mode. Topology Observation will follow in its own change, because it affects signing (ADR-6).
 
 ## Build and release
 
 - **Project generation:** `project.yml` is turned into the Xcode project by XcodeGen. The generated `.xcodeproj`, `Info.plist` and entitlements are ignored by git.
-- **App ID:** `com.aatozinnovations.com.glowfield`, with Access Wi-Fi Information and Network Topology Observation.
+- **App ID:** `com.aatozinnovations.com.glowfield`, with Access Wi-Fi Information and Network Topology Observation (registered, not used yet).
 - **Screenshots:** a Debug build launched with `SCREENSHOT_ROUTE` opens one screen on `SampleData`, held in memory. It never reads the real network, and Release builds contain none of it. The Mac app draws its own window, so nothing else on screen can end up in a picture.
 
 ## To confirm on a device (M0 spike)

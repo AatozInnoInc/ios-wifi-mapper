@@ -83,6 +83,7 @@ struct RootView: View {
     @Environment(AppSettings.self) private var settings
     @State var tab = AppTab.projects
     var projectsPath = NavigationPath()
+    var devices = DevicesView.Source.network
 
     var body: some View {
         #if os(macOS)
@@ -111,7 +112,7 @@ struct RootView: View {
         switch tab {
         case .projects: ProjectsView(path: projectsPath)
         case .signal: SignalView()
-        case .devices: DevicesView()
+        case .devices: DevicesView(source: devices)
         #if os(iOS)
         case .settings: SettingsView()
         #endif

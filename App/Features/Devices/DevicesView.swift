@@ -1,206 +1,200 @@
-import Darwin
-import Network
-import Observation
 import SwiftUI
+import WiFiMapperCore
 
-/// Finds devices on the local network: Bonjour services, plus a sweep of the /24 for hosts that answer
-/// on common ports.
-@MainActor
-@Observable
-final class DeviceScanner {
-    struct Service: Identifiable, Hashable {
-        var name: String
-        var type: String
-        var id: String { "\(type)|\(name)" }
-
-        var kind: String {
-            switch type {
-            case "_airplay._tcp", "_raop._tcp": "AirPlay"
-            case "_googlecast._tcp": "Chromecast"
-            case "_ipp._tcp", "_printer._tcp": "Printer"
-            case "_smb._tcp": "File sharing"
-            case "_hap._tcp": "HomeKit"
-            case "_companion-link._tcp": "Apple device"
-            case "_sonos._tcp": "Sonos"
-            case "_spotify-connect._tcp": "Spotify Connect"
-            case "_ssh._tcp": "SSH"
-            case "_matter._tcp": "Matter"
-            case "_http._tcp": "Web interface"
-            default: type
-            }
-        }
-    }
-
-    struct Host: Identifiable, Hashable {
-        var ip: String
-        var hostname: String?
-        var port: UInt16
-        var rttMs: Double
-        var id: String { ip }
-    }
-
-    static let serviceTypes = ["_airplay._tcp", "_raop._tcp", "_googlecast._tcp", "_ipp._tcp", "_printer._tcp", "_smb._tcp",
-                               "_hap._tcp", "_companion-link._tcp", "_sonos._tcp", "_spotify-connect._tcp", "_ssh._tcp",
-                               "_device-info._tcp", "_workstation._tcp", "_matter._tcp", "_http._tcp"]
-    /// Web, HTTPS, Apple lockdown (iPhones/iPads), Chromecast, SMB, printers, Sonos.
-    nonisolated static let probePorts: [UInt16] = [80, 443, 62078, 8008, 445, 9100, 1400]
-
-    private(set) var services: [Service] = []
-    private(set) var hosts: [Host] = []
-    private(set) var scanning = false
-    private(set) var progress = 0.0
-    @ObservationIgnored private var browsers: [NWBrowser] = []
-
-    init() {
-        #if DEBUG
-        if ScreenshotMode.isOn { (hosts, services) = (SampleData.hosts, SampleData.services) }
-        #endif
-    }
-
-    func scan() async {
-        guard !scanning else { return }
-        scanning = true
-        services = []
-        hosts = []
-        progress = 0
-        startBrowsing()
-        await sweep()
-        stopBrowsing()
-        scanning = false
-    }
-
-    private func startBrowsing() {
-        for type in Self.serviceTypes {
-            let b = NWBrowser(for: .bonjour(type: type, domain: nil), using: .tcp)
-            b.browseResultsChangedHandler = { [weak self] results, _ in
-                let found = results.compactMap { r -> Service? in
-                    if case .service(let name, let t, _, _) = r.endpoint { return Service(name: name, type: t) }
-                    return nil
-                }
-                Task { @MainActor in
-                    guard let self else { return }
-                    for s in found where !self.services.contains(s) { self.services.append(s) }
-                    self.services.sort { ($0.kind, $0.name) < ($1.kind, $1.name) }
-                }
-            }
-            b.start(queue: .main)
-            browsers.append(b)
-        }
-    }
-
-    private func stopBrowsing() {
-        browsers.forEach { $0.cancel() }
-        browsers = []
-    }
-
-    private func sweep() async {
-        guard let addr = NetworkInfo.wifiAddress() else { return }
-        let targets = addr.subnetHosts.filter { $0 != addr.ip }
-        let total = Double(max(targets.count, 1))
-        var done = 0.0
-        await withTaskGroup(of: Host?.self) { group in
-            // At most 32 probes in flight.
-            var nextIndex = 0
-            while nextIndex < min(32, targets.count) {
-                let ip = targets[nextIndex]
-                group.addTask { await Self.probe(ip) }
-                nextIndex += 1
-            }
-            for await h in group {
-                done += 1
-                progress = done / total
-                if let h {
-                    hosts.append(h)
-                    hosts.sort { Self.ipSortKey($0.ip) < Self.ipSortKey($1.ip) }
-                }
-                if nextIndex < targets.count {
-                    let ip = targets[nextIndex]
-                    group.addTask { await Self.probe(ip) }
-                    nextIndex += 1
-                }
-            }
-        }
-    }
-
-    private nonisolated static func probe(_ ip: String) async -> Host? {
-        for port in probePorts {
-            if let rtt = await TCPProbe.connectTime(host: ip, port: port, timeout: .milliseconds(300)) {
-                return Host(ip: ip, hostname: reverseName(ip), port: port, rttMs: rtt)
-            }
-        }
-        return nil
-    }
-
-    /// Reverse lookup; on home networks this often gives "Living-Room-TV.local" or the router's name.
-    private nonisolated static func reverseName(_ ip: String) -> String? {
-        var sa = sockaddr_in()
-        sa.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        sa.sin_family = sa_family_t(AF_INET)
-        guard inet_pton(AF_INET, ip, &sa.sin_addr) == 1 else { return nil }
-        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-        let rc = withUnsafePointer(to: &sa) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                getnameinfo($0, socklen_t(MemoryLayout<sockaddr_in>.size), &host, socklen_t(host.count), nil, 0, NI_NAMEREQD)
-            }
-        }
-        return rc == 0 ? String(cString: host) : nil
-    }
-
-    private static func ipSortKey(_ ip: String) -> Int {
-        Int(ip.split(separator: ".").last ?? "") ?? 0
-    }
-}
-
+/// Everything around: devices on the network, Bluetooth, and Wi-Fi access points.
 struct DevicesView: View {
-    @Environment(NetworkMonitor.self) private var network
-    @Environment(AppSettings.self) private var settings
+    enum Source: String, CaseIterable, Identifiable {
+        case network = "Network", bluetooth = "Bluetooth", wifi = "Wi-Fi"
+        var id: String { rawValue }
+    }
+
+    @State var source = Source.network
     @State private var scanner = DeviceScanner()
+    @State private var bluetooth = RadioModel.bluetooth()
+    @State private var wifi = RadioModel.wifi()
 
     var body: some View {
         NavigationStack {
             PageList {
                 Section {
-                    Button {
-                        Task { await scanner.scan() }
-                    } label: {
-                        Label(scanner.scanning ? "Scanning…" : "Scan Network", systemImage: "dot.radiowaves.left.and.right")
+                    Picker("Show", selection: $source) {
+                        ForEach(Source.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    .disabled(scanner.scanning || !network.isWiFi)
-                    if scanner.scanning { ProgressView(value: scanner.progress) }
-                } footer: {
-                    Text("Lists devices that announce themselves (Bonjour) or answer on common ports. Many phones and smart devices stay silent, so the real count is usually higher.")
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
-
-                if !scanner.hosts.isEmpty {
-                    Section("\(scanner.hosts.count) responding devices") {
-                        ForEach(scanner.hosts) { h in
-                            HStack {
-                                Image(systemName: icon(for: h)).frame(width: 24).foregroundStyle(.tint)
-                                VStack(alignment: .leading) {
-                                    Text(h.hostname ?? h.ip).font(.subheadline)
-                                    Text(h.hostname == nil ? portName(h.port) : "\(h.ip) · \(portName(h.port))")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(String(format: "%.0f ms", h.rttMs)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-
-                if !scanner.services.isEmpty {
-                    Section("Services") {
-                        ForEach(scanner.services) { s in
-                            VStack(alignment: .leading) {
-                                Text(s.name).font(.subheadline)
-                                Text(s.kind).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
+                switch source {
+                case .network: NetworkDevices(scanner: scanner)
+                case .bluetooth: NearbyRadios(model: bluetooth, note: Self.bluetoothNote)
+                case .wifi: NearbyRadios(model: wifi, note: Self.wifiNote)
                 }
             }
             .navigationTitle("Devices")
+            // Each source listens only while it's the one on screen.
+            .task(id: source) {
+                switch source {
+                case .network: await scanner.watch()
+                case .bluetooth: await bluetooth.listen()
+                case .wifi: await wifi.listen()
+                }
+            }
         }
+    }
+
+    #if os(macOS)
+    static let bluetoothNote = "Bluetooth LE devices, loudest first. Apple hides their addresses from apps. Classic Bluetooth devices show theirs, but only answer in pairing mode or when connected to this Mac."
+    static let wifiNote = "Every access point this Mac can hear, loudest first. The level updates every few seconds."
+    #else
+    static let bluetoothNote = "Bluetooth LE devices, loudest first. Apple hides their addresses from apps, and older Bluetooth devices, such as many speakers, can't be seen from iPhone and iPad."
+    static let wifiNote = "iPhone and iPad only let apps see the access point you're connected to. Its level comes from the Shortcut. A Mac can see every one nearby."
+    #endif
+}
+
+private struct NearbyRadios: View {
+    let model: RadioModel
+    let note: String
+    @State private var location = LocationPermission()
+
+    var body: some View {
+        Section {
+            ForEach(model.problems, id: \.self) { Text($0).font(.callout).foregroundStyle(.orange) }
+            if !location.isGranted, model.problems.contains(where: { $0.contains("location") }) {
+                Button("Allow Location Access") { location.request() }
+            }
+            if model.heard.isEmpty {
+                if model.problems.isEmpty {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text("Listening…").foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                ForEach(model.heard) { HeardRow(heard: $0) }
+            }
+        } header: {
+            Text(model.heard.isEmpty ? "Nearby" : "\(model.heard.count) nearby")
+        } footer: {
+            Text(note)
+        }
+    }
+}
+
+private struct HeardRow: View {
+    @Environment(AppSettings.self) private var settings
+    let heard: HeardEmitter
+
+    var body: some View {
+        HStack {
+            Image(systemName: icon).frame(width: 24).foregroundStyle(.tint)
+            VStack(alignment: .leading) {
+                Text(heard.emitter.name ?? "Unnamed").font(.subheadline)
+                    .foregroundStyle(heard.emitter.name == nil ? .secondary : .primary)
+                if !details.isEmpty { Text(details).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            if let level = heard.level {
+                Text("\(Int(level.rounded())) dBm").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                SignalBarsView(bars: settings.grade.level(forRSSI: Int(level.rounded())).rawValue, size: 16)
+            }
+        }
+    }
+
+    private var details: String {
+        [heard.emitter.maker(), heard.emitter.address?.description, heard.channel.map { "Channel \($0)" }]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var icon: String {
+        switch heard.emitter.kind {
+        case .wifiAccessPoint: "wifi"
+        case .bluetoothClassic: "hifispeaker"
+        default: "dot.radiowaves.left.and.right"
+        }
+    }
+}
+
+private struct NetworkDevices: View {
+    @Environment(NetworkMonitor.self) private var network
+    @Environment(AppSettings.self) private var settings
+    let scanner: DeviceScanner
+
+    var body: some View {
+        Section {
+            Button {
+                Task { await scanner.scan() }
+            } label: {
+                Label(scanner.scanning ? "Scanning…" : "Scan Network", systemImage: "dot.radiowaves.left.and.right")
+            }
+            .disabled(scanner.scanning || !network.isWiFi)
+            if scanner.scanning { ProgressView(value: scanner.progress) }
+        } footer: {
+            Text("Lists devices that announce themselves (Bonjour) or answer on common ports. Many phones and smart devices stay silent, so the real count is usually higher.")
+        }
+
+        if !scanner.changes.isEmpty {
+            Section("Just changed") {
+                ForEach(scanner.changes.prefix(5)) { c in
+                    HStack {
+                        Image(systemName: c.isBack ? "arrow.up.circle.fill" : "bolt.slash.circle.fill")
+                            .frame(width: 24)
+                            .foregroundStyle(c.isBack ? .green : .orange)
+                        Text("\(c.name) \(c.isBack ? "is back" : "went offline")").font(.subheadline)
+                        Spacer()
+                        Text(c.time.formatted(date: .omitted, time: .standard)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .sensoryFeedback(.warning, trigger: scanner.changes.first?.id)
+        }
+
+        if !scanner.hosts.isEmpty {
+            Section {
+                ForEach(scanner.hosts) { row($0) }
+            } header: {
+                Text("\(scanner.hosts.count) responding devices")
+            } footer: {
+                Text("To find out which is which, leave this open and unplug things one at a time. A device is marked offline after about 15 seconds without an answer. Check one off once you've found it.")
+            }
+        }
+
+        if !scanner.services.isEmpty {
+            Section("Services") {
+                ForEach(scanner.services) { s in
+                    VStack(alignment: .leading) {
+                        Text(s.name).font(.subheadline)
+                        Text(s.kind).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ h: DeviceScanner.Host) -> some View {
+        let isOffline = scanner.offline.contains(h.ip), isLocated = scanner.isLocated(h)
+        return HStack {
+            Image(systemName: icon(for: h)).frame(width: 24).foregroundStyle(.tint)
+            VStack(alignment: .leading) {
+                Text(h.hostname ?? h.ip).font(.subheadline)
+                Text(details(h)).font(.caption).foregroundStyle(.secondary)
+            }
+            .opacity(isOffline ? 0.5 : 1)
+            Spacer()
+            Text(isOffline ? "Offline" : String(format: "%.0f ms", h.rttMs))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(isOffline ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+            Button {
+                scanner.setLocated(h, !isLocated)
+            } label: {
+                Image(systemName: isLocated ? "checkmark.circle.fill" : "circle")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(isLocated ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
+            .accessibilityLabel(isLocated ? "Located" : "Mark as located")
+        }
+    }
+
+    private func details(_ h: DeviceScanner.Host) -> String {
+        [h.hostname == nil ? nil : h.ip, h.maker, h.address?.description, portName(h.port)].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func icon(for h: DeviceScanner.Host) -> String {

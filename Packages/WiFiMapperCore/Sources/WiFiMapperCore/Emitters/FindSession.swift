@@ -34,6 +34,7 @@ public struct FindSession: Sendable {
 
     /// Bluetooth radios report 127 when they have no reading, which would otherwise look like a perfect signal.
     private static let noReading = 127
+    static func isUsable(_ rssi: Int) -> Bool { rssi < noReading }
 
     public init(target: FindTarget, emitterID: String? = nil, filter: RSSIFilter = RSSIFilter(),
                 cellSize: Double = 0.5) {
@@ -48,7 +49,7 @@ public struct FindSession: Sendable {
     @discardableResult
     public mutating func record(_ observation: EmitterObservation) -> Double? {
         guard let emitterID, observation.emitterID == emitterID,
-              let rssi = observation.rssi, rssi < Self.noReading else { return nil }
+              let rssi = observation.rssi, Self.isUsable(rssi) else { return nil }
         let level = filter.add(Double(rssi), at: observation.timestamp)
         if let p = observation.position?.planPoint {
             let key = CellKey(x: Int((p.x / cellSize).rounded(.down)), y: Int((p.y / cellSize).rounded(.down)))

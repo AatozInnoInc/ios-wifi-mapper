@@ -36,6 +36,8 @@ targets:
           - "*.plist"
           - "*.entitlements"
           - "Services/Signal/MacSignal.swift"
+          - "Services/Radio/ClassicBluetoothScanner.swift"
+          - "Services/Radio/NeighbourTable.swift"
           - "Debug/MacPageCapture.swift"
     dependencies:
       - package: WiFiMapperCore
@@ -63,6 +65,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
+        NSBluetoothAlwaysUsageDescription: &bluetooth Glowfield lists the Bluetooth devices around you and helps you find one by its signal strength.
         NSCameraUsageDescription: Glowfield uses the camera to scan rooms and place Wi-Fi measurements where you take them.
         NSLocationWhenInUseUsageDescription: iOS shares the Wi-Fi network's name and access point address only with apps that have location access. Glowfield doesn't record where you are.
         NSLocalNetworkUsageDescription: Glowfield measures your router's response time and lists devices on your network.
@@ -90,8 +93,6 @@ targets:
       path: App/WiFiMapper.entitlements
       properties:
         com.apple.developer.networking.wifi-info: true
-        # Hardware addresses of devices on the local network, on iOS 27 and later.
-        com.apple.developer.networking.topology-observation: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aatozinnovations.com.glowfield
@@ -127,6 +128,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         ITSAppUsesNonExemptEncryption: false
+        NSBluetoothAlwaysUsageDescription: *bluetooth
         NSLocationWhenInUseUsageDescription: &macLocation macOS shares the Wi-Fi network's name and access point address only with apps that have location access. Glowfield doesn't record where you are.
         NSLocationUsageDescription: *macLocation
         NSLocalNetworkUsageDescription: Glowfield measures your router's response time and lists devices on your network.
@@ -136,6 +138,7 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
+        com.apple.security.device.bluetooth: true
         com.apple.security.personal-information.location: true
         com.apple.security.files.user-selected.read-write: true
     settings:
