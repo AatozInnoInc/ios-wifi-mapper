@@ -1,7 +1,8 @@
 name: Mac app
 
-# Runs the Mac app's tests in its real sandbox. That needs a signed-in desktop, which GitHub's runners have and the
-# private pipeline's build account doesn't. Like every workflow here, it has no secrets (docs/architecture.md, ADR-7).
+# Runs the Mac app's tests in its real sandbox and takes a picture of every screen. Both need a signed-in desktop, which
+# GitHub's runners have and the private pipeline's build account doesn't. Like every workflow here, it has no secrets
+# (docs/architecture.md, ADR-7).
 on:
   push:
     branches: [main]
@@ -10,6 +11,8 @@ on:
       - "AppTests/**"
       - "Packages/**"
       - "project.yml"
+      - "scripts/mac-pictures.sh"
+      - "scripts/picture.swift"
       - ".github/workflows/mac.yml"
   pull_request:
     paths: *paths
@@ -48,8 +51,59 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild test -project WiFiMapper.xcodeproj -scheme WiFiMapperMac -destination 'platform=macOS' \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > build.log 2>&1 || {
+            -derivedDataPath build/mac CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > build.log 2>&1 || {
               grep -E "error:|Test Case.*failed|\*\* " build.log || tail -50 build.log
               exit 1
             }
           grep -E "Executed|\*\* " build.log
+
+      - name: Take pictures
+        if: github.event_name == 'pull_request'
+        run: scripts/mac-pictures.sh build/mac/Build/Products/Debug/Glowfield.app
+
+      - name: Hand them over
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-pictures
+          path: screenshots/mac
+          retention-days: 5
+
+  # A job of its own, so the app's code never runs next to a token that can write to this repo. Not for forks, whose
+  # token can't.
+  commit:
+    name: Commit changed pictures
+    needs: test
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-pictures
+          path: ${{ runner.temp }}/mac-pictures
+      - name: Commit
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          PICTURES: ${{ runner.temp }}/mac-pictures
+        run: |
+          set -euo pipefail
+          mkdir -p screenshots/mac
+          cp "$PICTURES"/*.png screenshots/mac/
+          git add screenshots/mac
+          if git diff --cached --quiet; then echo "No picture changed."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Update Mac screenshots"
+          # The private pipeline commits its own pictures to the same branch.
+          for attempt in 1 2 3; do
+            git push -q origin "HEAD:refs/heads/$BRANCH" && exit 0
+            sleep $((attempt * 3))
+            git pull -q --rebase origin "$BRANCH"
+          done
+          exit 1
