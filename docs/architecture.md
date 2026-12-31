@@ -53,18 +53,34 @@
 - **Router round trips:** ICMP echo over a datagram socket, with TCP-connect timing as a fallback. These separate Wi-Fi problems from ISP problems.
 - **Risk:** the endpoints are undocumented, so every URL lives in `CloudflareSpeedServer`.
 
+## ADR-6: Find mode follows whatever each platform can really hear
+
+- **Problem:** people need to find a device they know only by an address or a name. No Apple platform hears every radio, and each hides something.
+- **Choice:** radio sources plug into one `Emitter` and `EmitterObservation` model in Core. `EmitterMatcher` ranks what was heard against the target and says why. The user narrows it down.
+
+| Source | iPhone and iPad | Mac |
+|---|---|---|
+| Wi-Fi access points | Only the joined one, through the Shortcut | All, with live dBm (CoreWLAN) |
+| Bluetooth LE | Live signal; the address is hidden behind a per-app UUID | Same |
+| Classic Bluetooth | No | Yes, with real addresses (IOBluetooth) |
+| Devices on the network | IP address, maker and name; hardware address on OS 27 and later | Same |
+| Zigbee, Z-Wave, Thread and other radios | No | No, until a plug-in receiver is supported |
+
+- **Rules:** never show a Bluetooth LE UUID as a hardware address, and never suggest the app can hear a radio it can't. Network devices have no signal to follow, so they get offline and online alerts instead.
+
+## ADR-7: Builds and secrets live outside this public repo
+
+- **Problem:** releases are built on a self-hosted Mac. A fork's pull request can edit workflow files, so a runner or a secret attached to a public repo is within a stranger's reach.
+- **Choice:** this repo has no self-hosted runner and no secrets. A separate private pipeline watches this repo's own branches, builds them, and reports back with a commit status, screenshots and TestFlight builds. It refuses commits that exist only in a fork.
+- **Here:**
+  - `core.yml` runs the Core tests on Ubuntu for every push to `main` and every pull request.
+  - `outside-prs.yml` builds and tests forks' pull requests on GitHub's own runners, after a maintainer approves the run.
+
 ## Build and release
 
 - **Project generation:** `project.yml` is turned into the Xcode project by XcodeGen. The generated `.xcodeproj`, `Info.plist` and entitlements are ignored by git.
-- **CI:**
-  - `.github/workflows/core.yml` runs the Core tests on Ubuntu for every push and PR.
-  - `.github/workflows/ios.yml` runs on app changes. It builds and tests on a simulator with no signing. On `main`, it then archives and uploads to TestFlight, using the pipeline proven in `ai-project-management`.
-- **Setup (once):**
-  1. Register the App ID `com.aatozinnovations.com.glowfield` with the **Access WiFi Information** capability.
-  2. Create the App Store Connect app.
-  3. Make an App Store provisioning profile. It must include Access WiFi Information; the workflow checks this.
-  4. Add the repo secrets: `BUILD_CERTIFICATE_BASE64`, `CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `PROVISIONING_PROFILE_APPSTORE_BASE64`, `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID` and `APP_STORE_CONNECT_API_KEY_CONTENT`.
-  5. Build the companion Shortcut on a device and put its iCloud link in `ShortcutRunner.installURL` (see `shortcut.md`).
+- **App ID:** `com.aatozinnovations.com.glowfield`, with Access Wi-Fi Information and Network Topology Observation.
+- **Screenshots:** a Debug build launched with `SCREENSHOT_ROUTE` opens one screen on `SampleData`, held in memory. It never reads the real network, and Release builds contain none of it.
 
 ## To confirm on a device (M0 spike)
 

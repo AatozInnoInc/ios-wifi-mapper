@@ -140,6 +140,8 @@ import Testing
         let c = SurveyComparison.compare(before: before, after: after, plan: plan, options: HeatmapOptions(maxDistance: 20))
         let rssi = try #require(c.deltas.first { $0.metric == .rssi })
         #expect(rssi.improved == true)
+        #expect(SurveyComparison.Delta(metric: .noise, before: -94, after: -94).improved == nil)
+        #expect(SurveyComparison.Delta(metric: .latency, before: 20, after: 30).improved == false)
         #expect(try #require(c.coverageAfter) > (c.coverageBefore ?? 1))
         #expect(c.difference != nil)
         #expect(!c.deltas.contains { $0.metric == .upload })

@@ -6,12 +6,13 @@ import WiFiMapperCore
 struct ProjectsView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \ProjectRecord.createdAt, order: .reverse) private var projects: [ProjectRecord]
+    @State var path = NavigationPath()
     @State private var showNew = false
     @State private var importing = false
     @State private var importError: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if projects.isEmpty {
                     ContentUnavailableView {

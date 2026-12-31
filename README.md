@@ -1,6 +1,6 @@
 # Glowfield
 
-A native iOS app that maps a building's Wi-Fi. It works in three steps:
+A native app for iPhone and iPad that maps a building's Wi-Fi. A Mac app, and a Find mode for tracking down wireless devices, are on the way. It works in three steps:
 
 - Walk through the building with the camera. A LiDAR iPhone or iPad scans a 3D model and floor plan as you go. Other devices trace the outline by tapping corners, or use an imported floor-plan image.
 - Tap **Test Here** to log Wi-Fi telemetry at that spot:
@@ -18,14 +18,14 @@ A native iOS app that maps a building's Wi-Fi. It works in three steps:
 |---|---|
 | `Packages/WiFiMapperCore` | Pure Swift package, builds and tests on Linux: geometry, RoomPlan projection, heatmaps, propagation model, placement optimizer, recommendations, scoring, CSV/SVG/DXF/JSON exporters, and device finding (hardware addresses, maker registries, candidate matching, signal smoothing, location estimates). `scripts/update-registries.sh` refreshes the maker registries. |
 | `App/` | The SwiftUI app: ARKit/RoomPlan/RealityKit survey, Cloudflare speed test, router ping, Shortcuts signal bridge, SwiftData persistence, PDF reports. |
-| `AppTests/` | XCTest suite run on the simulator in CI. |
+| `App/Debug/` | Sample data and screenshot support, in Debug builds only. |
+| `AppTests/` | XCTest suite, run on the simulator. |
 | `project.yml` | XcodeGen spec; the Xcode project is generated from it and not committed. |
 | `docs/` | `handoff.md` (status and next steps), `design.md` (full v1 design), `architecture.md` (decisions as built), `shortcut.md` (the companion Shortcut). |
 
 ## Develop
 
-There's no Xcode on the dev machine; builds run on GitHub's macOS runners.
-
-- **Core tests:** `./scripts/test-core.sh` runs locally on Linux via podman, or with `swift` if installed.
-- **App:** push to `main` or open a pull request to get a simulator build and test run (`.github/workflows/ios.yml`). On `main`, the workflow also uploads to TestFlight once the signing secrets exist. See `docs/architecture.md` › Build and release.
-- **On a Mac:** `brew install xcodegen && xcodegen generate && open WiFiMapper.xcodeproj`.
+- **Core tests:** `./scripts/test-core.sh` runs on a Mac, or on Linux via podman.
+- **App:** on a Mac with Xcode 27, `brew install xcodegen && xcodegen generate && open WiFiMapper.xcodeproj`.
+- **One screen on sample data:** launch a Debug build with `SCREENSHOT_ROUTE` set to a screen name from `App/Debug/ScreenshotMode.swift`, such as `floor`.
+- **Pull requests from forks** are built and tested on GitHub's runners once a maintainer approves the run. See `docs/architecture.md`, ADR-7.

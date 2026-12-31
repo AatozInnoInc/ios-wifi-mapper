@@ -51,6 +51,12 @@ final class DeviceScanner {
     private(set) var progress = 0.0
     @ObservationIgnored private var browsers: [NWBrowser] = []
 
+    init() {
+        #if DEBUG
+        if ScreenshotMode.isOn { (hosts, services) = (SampleData.hosts, SampleData.services) }
+        #endif
+    }
+
     func scan() async {
         guard !scanning else { return }
         scanning = true

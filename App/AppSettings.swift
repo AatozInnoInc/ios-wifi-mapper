@@ -28,7 +28,14 @@ enum SignalSourcePreference: String, CaseIterable, Identifiable {
 final class AppSettings {
     static let shared = AppSettings()
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
+
+    private static var store: UserDefaults {
+        #if DEBUG
+        if ScreenshotMode.isOn { return ScreenshotMode.freshDefaults() }
+        #endif
+        return .standard
+    }
 
     var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: "hasOnboarded") } }
     var units: UnitSystem { didSet { defaults.set(units.rawValue, forKey: "units") } }
@@ -51,7 +58,8 @@ final class AppSettings {
     }
 
     private init() {
-        let d = UserDefaults.standard
+        let d = Self.store
+        defaults = d
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         units = UnitSystem(rawValue: d.string(forKey: "units") ?? "")
             ?? (Locale.current.measurementSystem == .us ? .imperial : .metric)
