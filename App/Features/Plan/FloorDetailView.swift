@@ -76,13 +76,17 @@ struct FloorDetailView: View {
     @State private var mode: MapMode = .metric(.rssi)
     @State private var layer: MapLayer?
     @State private var selectedSample: UUID?
+    #if os(iOS)
     @State private var activeSession: SurveySession?
-    @State private var manualSurvey: SurveyRecord?
     @State private var showStartOptions = false
     @State private var photoItem: PhotosPickerItem?
     @State private var showPhotoPicker = false
+    #else
+    @State private var choosingImage = false
+    #endif
+    @State private var manualSurvey: SurveyRecord?
     @State private var calibration: IdentifiedImage?
-    @State private var backgroundImage: UIImage?
+    @State private var backgroundImage: PlatformImage?
 
     private var survey: SurveyRecord? {
         floor.sortedSurveys.first { $0.id == surveyID } ?? floor.sortedSurveys.last
@@ -94,7 +98,7 @@ struct FloorDetailView: View {
         let plan = floor.plan
         let samples = self.samples
         let report = FloorReport.make(plan: plan, samples: samples, grade: settings.grade)
-        List {
+        PageList {
             Section {
                 FloorPlanCanvas(plan: plan, overlay: overlay(samples), style: .blueprint, units: settings.units,
                                 onTap: { p in selectNearest(p, in: samples) })
@@ -108,8 +112,7 @@ struct FloorDetailView: View {
 
             if plan.isEmpty && samples.isEmpty {
                 Section {
-                    Text("This floor has no plan yet. Start a survey to scan it with LiDAR, trace its outline in AR, or import a floor plan image.")
-                        .font(.callout)
+                    Text(noPlanText).font(.callout)
                 }
             }
 
@@ -117,7 +120,7 @@ struct FloorDetailView: View {
                 Button {
                     startSurvey(new: false)
                 } label: {
-                    Label(samples.isEmpty ? "Start Survey" : "Continue Survey", systemImage: "arkit")
+                    Label(samples.isEmpty ? "Start Survey" : "Continue Survey", systemImage: surveyIcon)
                 }
                 Button("New Survey (before/after)", systemImage: "plus.square.on.square") { startSurvey(new: true) }
                 NavigationLink {
@@ -207,8 +210,14 @@ struct FloorDetailView: View {
                     ForEach(samples.filter { $0.kind == .point }.reversed()) { s in
                         SampleRow(sample: s, grade: settings.grade, room: plan.room(containing: s.planPoint)?.name)
                             .listRowBackground(s.id == selectedSample ? Color.accentColor.opacity(0.15) : nil)
+                            .contextMenu {
+                                Button("Delete Test Point", systemImage: "trash", role: .destructive) { deleteSamples([s.id]) }
+                            }
                     }
-                    .onDelete { idx in deleteSamples(idx) }
+                    .onDelete { idx in
+                        let shown = samples.filter { $0.kind == .point }.reversed().map(\.id)
+                        deleteSamples(Set(idx.map { shown[$0] }))
+                    }
                 }
             }
         }
@@ -217,6 +226,7 @@ struct FloorDetailView: View {
             layer = await MapLayerBuilder.build(mode: mode, plan: plan, samples: samples, cellSize: settings.heatmapCellSize)
         }
         .task(id: floor.id) { loadBackground() }
+        #if os(iOS)
         .confirmationDialog("How do you want to map this floor?", isPresented: $showStartOptions) {
             if SurveySession.supportsLiDARScan {
                 Button("Scan with LiDAR (recommended)") { launchAR(startMode: .auto, newSurvey: false) }
@@ -235,19 +245,46 @@ struct FloorDetailView: View {
                 photoItem = nil
             }
         }
+        .fullScreenCover(item: $activeSession) { session in
+            SurveyView(session: session)
+                .onDisappear { activeSession = nil }
+        }
+        #else
+        .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.image]) { result in
+            guard let url = try? result.get() else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: url), let img = NSImage(data: data) { calibration = IdentifiedImage(image: img) }
+        }
+        #endif
         .sheet(item: $calibration) { item in
             ImageCalibrationView(floor: floor, image: item.image) {
                 calibration = nil
                 loadBackground()
             }
+            #if os(macOS)
+            .frame(minWidth: 760, minHeight: 600)
+            #endif
         }
-        .fullScreenCover(item: $activeSession) { session in
-            SurveyView(session: session)
-                .onDisappear { activeSession = nil }
-        }
-        .fullScreenCover(item: $manualSurvey) { s in
+        .cover(item: $manualSurvey) { s in
             ManualSurveyView(floor: floor, survey: s, image: backgroundImage)
         }
+    }
+
+    private var noPlanText: String {
+        #if os(macOS)
+        "This floor has no plan yet. Start a survey to import a floor plan image. To survey a building scanned on your iPhone or iPad, import its project backup from the Projects page."
+        #else
+        "This floor has no plan yet. Start a survey to scan it with LiDAR, trace its outline in AR, or import a floor plan image."
+        #endif
+    }
+
+    private var surveyIcon: String {
+        #if os(macOS)
+        "mappin.and.ellipse"
+        #else
+        "arkit"
+        #endif
     }
 
     // MARK: Map
@@ -267,9 +304,13 @@ struct FloorDetailView: View {
         case .metric(let m):
             HeatmapLegend(metric: m)
             if m.needsMeasuredSignal, !samples.contains(where: { m.value(of: $0) != nil }) {
+                #if os(macOS)
+                Text("No measured signal readings yet.").font(.caption).foregroundStyle(.secondary)
+                #else
                 Text("No measured signal readings. Set up the Shortcut in Settings to record dBm.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                #endif
             }
         case .accessPoint, .band:
             if let legend = layer?.legend, !legend.isEmpty {
@@ -306,6 +347,15 @@ struct FloorDetailView: View {
 
     // MARK: Surveys
 
+    #if os(macOS)
+    private func startSurvey(new: Bool) {
+        if floor.planKind == .none {
+            choosingImage = true
+        } else {
+            manualSurvey = new || survey == nil ? makeSurvey() : survey!
+        }
+    }
+    #else
     private func startSurvey(new: Bool) {
         if floor.planKind == .image {
             let s = new || survey == nil ? makeSurvey() : survey!
@@ -321,6 +371,7 @@ struct FloorDetailView: View {
         let s = newSurvey || survey == nil ? makeSurvey() : survey!
         activeSession = SurveySession(floor: floor, survey: s, context: context, startMode: startMode)
     }
+    #endif
 
     private func makeSurvey() -> SurveyRecord {
         let n = floor.surveys.count + 1
@@ -332,10 +383,8 @@ struct FloorDetailView: View {
         return s
     }
 
-    private func deleteSamples(_ idx: IndexSet) {
+    private func deleteSamples(_ ids: Set<UUID>) {
         guard let survey else { return }
-        let shown = samples.filter { $0.kind == .point }.reversed().map(\.id)
-        let ids = Set(idx.map { shown[$0] })
         survey.samples = survey.samples.filter { !ids.contains($0.id) }
         try? context.save()
     }
@@ -369,7 +418,7 @@ struct FloorDetailView: View {
             backgroundImage = nil
             return
         }
-        backgroundImage = UIImage(contentsOfFile: FileStore.fileURL(floor.id, bg.filename).path())
+        backgroundImage = PlatformImage(contentsOfFile: FileStore.fileURL(floor.id, bg.filename).path())
     }
 
     // MARK: Formatting
@@ -397,7 +446,7 @@ func gradeColor(_ g: LetterGrade?) -> Color {
 
 struct IdentifiedImage: Identifiable {
     let id = UUID()
-    let image: UIImage
+    let image: PlatformImage
 }
 
 struct SampleRow: View {

@@ -37,14 +37,11 @@ struct ProjectsView: View {
                                     }
                                 }
                             }
-                        }
-                        .onDelete { idx in
-                            for i in idx {
-                                for f in projects[i].floors { FileStore.deleteFiles(for: f.id) }
-                                context.delete(projects[i])
+                            .contextMenu {
+                                Button("Delete Project", systemImage: "trash", role: .destructive) { delete([p]) }
                             }
-                            try? context.save()
                         }
+                        .onDelete { idx in delete(idx.map { projects[$0] }) }
                     }
                 }
             }
@@ -85,6 +82,16 @@ struct ProjectsView: View {
     }
 }
 
+extension ProjectsView {
+    private func delete(_ gone: [ProjectRecord]) {
+        for p in gone {
+            for f in p.floors { FileStore.deleteFiles(for: f.id) }
+            context.delete(p)
+        }
+        try? context.save()
+    }
+}
+
 struct NewProjectSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -97,8 +104,9 @@ struct NewProjectSheet: View {
                 TextField("Name (e.g. Home, Office)", text: $name)
                 TextField("Address (optional)", text: $address)
             }
+            .formStyle(.grouped)
             .navigationTitle("New Project")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -127,7 +135,7 @@ struct ProjectDetailView: View {
     @State private var subscribedText = ""
 
     var body: some View {
-        List {
+        PageList {
             Section("Floors") {
                 ForEach(project.sortedFloors) { f in
                     NavigationLink(value: f) {
@@ -141,14 +149,13 @@ struct ProjectDetailView: View {
                             }
                         }
                     }
+                    .contextMenu {
+                        Button("Delete Floor", systemImage: "trash", role: .destructive) { delete([f]) }
+                    }
                 }
                 .onDelete { idx in
                     let floors = project.sortedFloors
-                    for i in idx {
-                        FileStore.deleteFiles(for: floors[i].id)
-                        context.delete(floors[i])
-                    }
-                    try? context.save()
+                    delete(idx.map { floors[$0] })
                 }
                 Button("Add Floor", systemImage: "plus") { showNewFloor = true }
             }
@@ -160,7 +167,8 @@ struct ProjectDetailView: View {
                     Text("Internet plan")
                     Spacer()
                     TextField("Mbps", text: $subscribedText)
-                        .keyboardType(.decimalPad)
+                        .decimalKeyboard()
+                        .labelsHidden()
                         .multilineTextAlignment(.trailing)
                         .frame(width: 100)
                         .onChange(of: subscribedText) { _, v in project.subscribedDownloadMbps = Double(v) }
@@ -184,6 +192,14 @@ struct ProjectDetailView: View {
         .onAppear { subscribedText = project.subscribedDownloadMbps.map { String(Int($0)) } ?? "" }
         .onDisappear { try? context.save() }
         .sheet(isPresented: $showNewFloor) { NewFloorSheet(project: project) }
+    }
+
+    private func delete(_ floors: [FloorRecord]) {
+        for f in floors {
+            FileStore.deleteFiles(for: f.id)
+            context.delete(f)
+        }
+        try? context.save()
     }
 
     private func icon(for f: FloorRecord) -> String {
@@ -220,8 +236,9 @@ struct NewFloorSheet: View {
                 TextField("Name (e.g. Upstairs, Basement)", text: $name)
                 Stepper("Level \(level)", value: $level, in: -3...20)
             }
+            .formStyle(.grouped)
             .navigationTitle("New Floor")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

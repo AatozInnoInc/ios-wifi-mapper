@@ -36,6 +36,16 @@ import Testing
         #expect(WiFiBand(channel: channel) == band)
     }
 
+    @Test func aKnownBandBeatsTheChannel() throws {
+        // Channel 37 is only in 6 GHz, but 149 and 1 are shared.
+        let r = SignalReading(source: .measured, rssi: -60, channel: 149, knownBand: .ghz6)
+        #expect(r.band == .ghz6)
+        #expect(SignalReading(source: .measured, rssi: -60, channel: 149).band == .ghz5)
+        // Readings saved before the field existed still open.
+        let old = Data(#"{"source":"measured","rssi":-60,"channel":1,"timestamp":0}"#.utf8)
+        #expect(try JSONDecoder().decode(SignalReading.self, from: old).band == .ghz2_4)
+    }
+
     @Test func unknownChannel() {
         #expect(WiFiBand(channel: 0) == nil)
         #expect(WiFiBand(channel: 300) == nil)

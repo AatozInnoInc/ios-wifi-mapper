@@ -158,7 +158,7 @@ struct DevicesView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 Section {
                     Button {
                         Task { await scanner.scan() }

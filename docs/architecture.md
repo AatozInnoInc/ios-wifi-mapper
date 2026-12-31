@@ -76,11 +76,20 @@
   - `core.yml` runs the Core tests on Ubuntu for every push to `main` and every pull request.
   - `outside-prs.yml` builds and tests forks' pull requests on GitHub's own runners, after a maintainer approves the run.
 
+## ADR-8: The Mac app is a second target over the same screens
+
+- **Problem:** a Mac can't scan a room or run AR, but it can do what an iPhone can't: read signal strength directly.
+- **Choice:** the `WiFiMapperMac` target shares `App/` with the iPhone and iPad target and has the same bundle ID, so both are one App Store listing. Two targets rather than one multiplatform target, so that each gets exactly its own `Info.plist` keys and entitlements from `project.yml`.
+- **Signal:** `MacSignal` reads CoreWLAN, and a test point uses the middle one of five readings taken over a second. The channel's band comes with it (`SignalReading.knownBand`), so 6 GHz isn't mistaken for 5 GHz.
+- **Surveys:** every plan is surveyed by clicking where you are (`ManualSurveyView`). Tests need the Mac to be using Wi-Fi, because over Ethernet they'd measure the cable.
+- **Router:** the system says where it is (`NWPath.gateways` for Wi-Fi) on every platform. The first address on the subnet is only a fallback.
+- **Entitlements:** sandbox, outgoing connections, location (for the network's name) and files the user picks. Bluetooth and Topology Observation come with Find mode, which needs them.
+
 ## Build and release
 
 - **Project generation:** `project.yml` is turned into the Xcode project by XcodeGen. The generated `.xcodeproj`, `Info.plist` and entitlements are ignored by git.
 - **App ID:** `com.aatozinnovations.com.glowfield`, with Access Wi-Fi Information and Network Topology Observation.
-- **Screenshots:** a Debug build launched with `SCREENSHOT_ROUTE` opens one screen on `SampleData`, held in memory. It never reads the real network, and Release builds contain none of it.
+- **Screenshots:** a Debug build launched with `SCREENSHOT_ROUTE` opens one screen on `SampleData`, held in memory. It never reads the real network, and Release builds contain none of it. The Mac app draws its own window, so nothing else on screen can end up in a picture.
 
 ## To confirm on a device (M0 spike)
 

@@ -14,7 +14,7 @@ struct CompareView: View {
 
     var body: some View {
         let surveys = floor.sortedSurveys
-        List {
+        PageList {
             Section {
                 Picker("Before", selection: $beforeID) {
                     ForEach(surveys) { Text(label($0)).tag(Optional($0.id)) }

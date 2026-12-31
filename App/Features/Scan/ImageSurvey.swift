@@ -2,27 +2,25 @@ import SwiftData
 import SwiftUI
 import WiFiMapperCore
 
-/// Sets the scale of an imported floor-plan image: tap two points a known distance apart.
+/// Sets the scale of an imported floor-plan image: mark two points a known distance apart.
 struct ImageCalibrationView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
     let floor: FloorRecord
-    let image: UIImage
+    let image: PlatformImage
     var onSaved: () -> Void
 
     @State private var points: [CGPoint] = [] // image pixels
     @State private var distanceText = ""
 
-    private var pixelSize: CGSize {
-        CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
-    }
+    private var pixelSize: CGSize { image.pixelSize }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
                 Text(points.count < 2
-                     ? "Tap two points a known distance apart, such as the ends of a wall you've measured."
+                     ? "\(PlatformText.tap) two points a known distance apart, such as the ends of a wall you've measured."
                      : "Enter the real distance between A and B.")
                     .font(.callout)
                     .multilineTextAlignment(.center)
@@ -31,7 +29,7 @@ struct ImageCalibrationView: View {
                 GeometryReader { geo in
                     let fit = fitRect(in: geo.size)
                     ZStack(alignment: .topLeading) {
-                        Image(uiImage: image)
+                        Image(platformImage: image)
                             .resizable()
                             .frame(width: fit.width, height: fit.height)
                             .offset(x: fit.minX, y: fit.minY)
@@ -63,14 +61,14 @@ struct ImageCalibrationView: View {
 
                 HStack {
                     TextField(settings.units == .metric ? "Distance in metres" : "Distance in feet", text: $distanceText)
-                        .keyboardType(.decimalPad)
+                        .decimalKeyboard()
                         .textFieldStyle(.roundedBorder)
                     Button("Reset") { points = [] }
                 }
                 .padding(.horizontal)
             }
             .navigationTitle("Set Scale")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -112,14 +110,16 @@ struct ImageCalibrationView: View {
     }
 }
 
-/// Survey on a calibrated image without AR: tap where you're standing, then test.
+/// Survey without AR: mark where you're standing on the plan, then test. The Mac surveys every kind of plan this way;
+/// iPhone and iPad use it for imported images.
 struct ManualSurveyView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
+    @Environment(NetworkMonitor.self) private var network
     let floor: FloorRecord
     let survey: SurveyRecord
-    let image: UIImage?
+    let image: PlatformImage?
 
     @State private var here: PlanPoint?
     @State private var samples: [SurveySample] = []
@@ -129,8 +129,11 @@ struct ManualSurveyView: View {
     @State private var metric: Metric = .rssi
     private let measurement = MeasurementService()
 
-    /// The phone is held about this high; the plan is 2D, but the 3D model and router-height checks use it.
+    /// The device is held about this high; the plan is 2D, but the 3D model and router-height checks use it.
     private let handHeight = 1.2
+
+    /// A scan's heights are measured from where the phone started, so its floor isn't at zero.
+    private func world(_ p: PlanPoint) -> WorldPoint { WorldPoint(p.x, (floor.floorY ?? 0) + handHeight, p.y) }
 
     var body: some View {
         NavigationStack {
@@ -138,10 +141,11 @@ struct ManualSurveyView: View {
                 FloorPlanCanvas(plan: floor.plan,
                                 overlay: PlanOverlay(backgroundImage: image, samples: samples, metric: metric,
                                                      accessPoints: accessPoints, markers: here.map { [$0] } ?? []),
-                                style: .clean, units: settings.units, rotateToWalls: false,
+                                style: image == nil ? .blueprint : .clean, units: settings.units, rotateToWalls: image == nil,
                                 onTap: { p in here = p })
                 VStack(spacing: 10) {
                     if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                    if !network.isWiFi { NeedsWiFiText() }
                     if let p = progress {
                         ProgressView(value: p.fraction) { Text(p.phase.rawValue) }
                     }
@@ -159,14 +163,14 @@ struct ManualSurveyView: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(here == nil || progress != nil)
+                        .disabled(here == nil || progress != nil || !network.isWiFi)
                     }
                 }
                 .padding()
                 .background(.bar)
             }
-            .navigationTitle("Tap where you are")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("\(PlatformText.tap) where you are")
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
@@ -182,25 +186,51 @@ struct ManualSurveyView: View {
         message = nil
         let (m, outcome) = await measurement.measure(profile: settings.surveyProfile) { progress = $0 }
         progress = nil
-        let s = SurveySample(position: WorldPoint(here.x, handHeight, here.y), signal: m.signal, speed: m.speed)
+        let s = SurveySample(position: world(here), signal: m.signal, speed: m.speed)
         samples.append(s)
         survey.samples = samples
         if survey.ssid == nil { survey.ssid = m.signal?.ssid }
         try? context.save()
-        if case .shortcutTimedOut = outcome { message = "No reading from the Shortcut; bars are estimated." }
+        if case .noReading = outcome {
+            #if os(macOS)
+            message = "This Mac isn't hearing a Wi-Fi network; bars are estimated."
+            #else
+            message = "No reading from the Shortcut; bars are estimated."
+            #endif
+        }
         self.here = nil
+    }
+
+    /// The access point a device next to it is connected to.
+    private var heardBSSID: String? {
+        #if os(macOS)
+        MacSignal.read()?.bssid
+        #else
+        SignalBridge.shared.fresh(within: 30)?.bssid
+        #endif
     }
 
     private func markRouter() {
         guard let here else { return }
         let ap = AccessPoint(name: accessPoints.isEmpty ? "Router" : "Access point \(accessPoints.count + 1)",
                              kind: accessPoints.isEmpty ? .router : .meshNode,
-                             position: WorldPoint(here.x, handHeight, here.y),
-                             bssids: SignalBridge.shared.fresh(within: 30)?.bssid.map { [$0] } ?? [])
+                             position: world(here), bssids: heardBSSID.map { [$0] } ?? [])
         accessPoints.append(ap)
         floor.accessPoints = accessPoints
-        floor.floorY = 0
+        if floor.floorY == nil { floor.floorY = 0 }
         try? context.save()
         self.here = nil
+    }
+}
+
+/// Why a test can't start. A test over another connection would be put down to the Wi-Fi.
+struct NeedsWiFiText: View {
+    var body: some View {
+        #if os(macOS)
+        Text("Speed tests need this Mac to be using Wi-Fi. Join your network, and unplug Ethernet if it's connected.")
+            .font(.footnote).foregroundStyle(.orange)
+        #else
+        Text("Connect to Wi-Fi to test it. Tests never use cellular data.").font(.footnote).foregroundStyle(.orange)
+        #endif
     }
 }

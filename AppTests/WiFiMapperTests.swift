@@ -1,3 +1,4 @@
+import Network
 import SwiftData
 import WiFiMapperCore
 import XCTest
@@ -64,6 +65,7 @@ final class SignalBridgeTests: XCTestCase {
         XCTAssertNil(r)
     }
 
+    #if os(iOS)
     func testShortcutURL() throws {
         let url = try XCTUnwrap(ShortcutRunner.runURL(name: "Glowfield Reading"))
         let c = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
@@ -72,9 +74,34 @@ final class SignalBridgeTests: XCTestCase {
         XCTAssertEqual(c.queryItems?.first { $0.name == "name" }?.value, "Glowfield Reading")
         XCTAssertEqual(c.queryItems?.first { $0.name == "x-success" }?.value, "glowfield://shortcut-done")
     }
+    #endif
 }
 
+#if os(macOS)
+final class MacSignalTests: XCTestCase {
+    func testMiddleReadingIsAWholeOne() {
+        let readings = [-60, -48, -71, -59, -58].enumerated().map { i, dBm in
+            SignalReading(source: .measured, rssi: dBm, channel: i)
+        }
+        XCTAssertEqual(MacSignal.middle(readings), readings[3])
+        XCTAssertNil(MacSignal.middle([]))
+    }
+
+    func testStandards() {
+        XCTAssertEqual(MacSignal.standard(6), "802.11ax")
+        XCTAssertNil(MacSignal.standard(0))
+    }
+}
+#endif
+
 final class NetworkMathTests: XCTestCase {
+    func testRouterAddressDropsTheInterface() throws {
+        let port = NWEndpoint.Port(rawValue: 0)!
+        XCTAssertEqual(NetworkMonitor.ipv4(.hostPort(host: "192.168.1.1%lo0", port: port)), "192.168.1.1")
+        XCTAssertEqual(NetworkMonitor.ipv4(.hostPort(host: "10.0.0.1", port: port)), "10.0.0.1")
+        XCTAssertNil(NetworkMonitor.ipv4(.hostPort(host: "fe80::1", port: port)))
+    }
+
     func testGatewayGuess() {
         XCTAssertEqual(WiFiAddress(ip: "192.168.1.57", netmask: "255.255.255.0").gatewayGuess, "192.168.1.1")
         XCTAssertEqual(WiFiAddress(ip: "10.0.5.9", netmask: "255.255.0.0").gatewayGuess, "10.0.0.1")

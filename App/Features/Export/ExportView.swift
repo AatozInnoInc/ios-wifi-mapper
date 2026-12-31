@@ -52,6 +52,7 @@ struct ExportView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("Export")
     }
 
@@ -105,7 +106,7 @@ struct ExportView: View {
                             .frame(width: 1200, height: 900)
                         let renderer = ImageRenderer(content: view)
                         renderer.scale = 2
-                        if let data = renderer.uiImage?.pngData() {
+                        if let data = renderer.cgImage?.pngData() {
                             let url = dir.appending(path: "\(name) \(metric.displayName).png")
                             try data.write(to: url)
                             out.append(url)

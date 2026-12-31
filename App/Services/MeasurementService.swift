@@ -1,7 +1,7 @@
 import Foundation
 import WiFiMapperCore
 
-/// Takes one complete measurement: signal (measured via the Shortcut, or estimated), speed test, and
+/// Takes one complete measurement: signal (measured directly on a Mac or via the Shortcut, or estimated), speed test, and
 /// router round trips.
 @MainActor
 final class MeasurementService {
@@ -19,25 +19,29 @@ final class MeasurementService {
 
     enum SignalOutcome {
         case measured(SignalReading)
-        /// The Shortcut didn't answer in time; the sample falls back to an estimate.
-        case shortcutTimedOut
+        /// The Shortcut didn't answer in time, or the Mac isn't on Wi-Fi; the sample falls back to an estimate.
+        case noReading
         case notRequested
     }
 
     /// Gets a measured reading according to the user's preference.
     func readSignal() async -> SignalOutcome {
+        #if os(macOS)
+        return await MacSignal.measure().map { .measured($0) } ?? .noReading
+        #else
         switch settings.signalSource {
         case .estimate:
             return .notRequested
         case .shortcut:
             if let r = await ShortcutRunner.measure(name: settings.shortcutName) { return .measured(r) }
-            return .shortcutTimedOut
+            return .noReading
         case .handsFree:
             // A reading from the last few seconds counts: the user may have tapped before pressing Test.
             if let r = SignalBridge.shared.fresh(within: 5) { return .measured(r) }
             if let r = await SignalBridge.shared.next(timeout: .seconds(30)) { return .measured(r) }
-            return .shortcutTimedOut
+            return .noReading
         }
+        #endif
     }
 
     func measure(profile: SpeedTestProfile, readSignal wantSignal: Bool = true,

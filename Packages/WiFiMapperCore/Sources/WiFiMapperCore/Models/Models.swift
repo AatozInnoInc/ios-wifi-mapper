@@ -22,11 +22,14 @@ public struct SignalReading: Codable, Hashable, Sendable {
     public var bssid: String?
     /// Bars (0–4) for estimated readings, where there's no dBm.
     public var estimatedBars: Int?
+    /// The band, when the system says which. The Shortcut only gives a channel, and 2.4, 5 and 6 GHz share numbers.
+    public var knownBand: WiFiBand?
     public var timestamp: Date
 
     public init(source: SignalSource, rssi: Int? = nil, noise: Int? = nil, channel: Int? = nil,
                 txRateMbps: Double? = nil, rxRateMbps: Double? = nil, standard: String? = nil,
-                ssid: String? = nil, bssid: String? = nil, estimatedBars: Int? = nil, timestamp: Date = Date()) {
+                ssid: String? = nil, bssid: String? = nil, estimatedBars: Int? = nil,
+                knownBand: WiFiBand? = nil, timestamp: Date = Date()) {
         self.source = source
         self.rssi = rssi
         self.noise = noise
@@ -37,6 +40,7 @@ public struct SignalReading: Codable, Hashable, Sendable {
         self.ssid = ssid
         self.bssid = bssid.map(BSSID.normalize)
         self.estimatedBars = estimatedBars
+        self.knownBand = knownBand
         self.timestamp = timestamp
     }
 
@@ -45,7 +49,7 @@ public struct SignalReading: Codable, Hashable, Sendable {
         return rssi - noise
     }
 
-    public var band: WiFiBand? { channel.flatMap { WiFiBand(channel: $0) } }
+    public var band: WiFiBand? { knownBand ?? channel.flatMap { WiFiBand(channel: $0) } }
 
     /// Bars to show: from dBm when measured, the estimate otherwise.
     public func bars(_ grade: SignalGrade = .standard) -> Int {
