@@ -99,7 +99,7 @@
 
 The code makes these assumptions; each needs a real LiDAR iPhone to check:
 
-1. The Glowfield Signal shortcut returns RSSI and noise about once a second, including while AR runs.
+1. The Glowfield Signal shortcut returns RSSI and noise about once a second, including while AR runs. Opening Glowfield with Wi-Fi off doesn't bring up an "Automation failed" notice.
 2. After the app is interrupted (a call, or a visit to another app), ARKit relocalizes into the same frame. Check that a test point taken right after lands where expected.
 3. Two rooms captured in one `ARSession` merge with `StructureBuilder` in the session's world frame, so earlier samples still line up.
 4. RoomPlan floor surfaces: `ScanProjection.floorPolygon` accepts corners in local XY or XZ. Check that room outlines match the walls.

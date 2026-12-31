@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """make-shortcut.py <output.shortcut> [team]: writes the Glowfield Signal shortcut and has Apple sign it, so anyone can
-add it with one tap. Needs a Mac signed in to iCloud; `shortcuts sign` sends the file to Apple.
+add it with one tap. Needs a Mac signed in to iCloud; `shortcuts sign` sends the file to Apple. It then opens the signed
+file and checks that it holds these exact steps: two signings at once have been seen to swap their files.
 
 It starts when Glowfield opens (iOS 27 keeps the automation inside the shortcut), then loops: read the Wi-Fi details,
 hand them to Glowfield, and wait the number of seconds it answers with. It stops once Glowfield answers with nothing, which
 it does when it's no longer on screen.
 """
+import os
 import plistlib
 import subprocess
 import sys
@@ -82,10 +84,32 @@ def workflow(team):
     }
 
 
+def steps(signed, folder):
+    """The actions and triggers inside a signed shortcut: a signed Apple archive that carries its own certificate."""
+    with open(signed, "rb") as f:
+        head = f.read(12)
+        about = plistlib.loads(f.read(int.from_bytes(head[8:12], "little")))
+    key, archive, inside = f"{folder}/key.pem", f"{folder}/signed.aar", f"{folder}/inside"
+    with open(key, "wb") as f:
+        f.write(subprocess.run(["openssl", "x509", "-inform", "DER", "-pubkey", "-noout"],
+                               input=about["SigningCertificateChain"][0], capture_output=True, check=True).stdout)
+    subprocess.run(["aea", "decrypt", "-i", signed, "-o", archive, "-sign-pub", key], check=True)
+    os.mkdir(inside)
+    subprocess.run(["aa", "extract", "-i", archive, "-d", inside], check=True)
+    with open(f"{inside}/Shortcut.wflow", "rb") as f:
+        found = plistlib.load(f)
+    return found["WFWorkflowActions"], found["WFWorkflowTriggers"]
+
+
 if __name__ == "__main__":
     out, team = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "KLZJM4HJLT")
     with tempfile.TemporaryDirectory() as folder:
         unsigned = f"{folder}/unsigned.shortcut"
         with open(unsigned, "wb") as f:
             plistlib.dump(workflow(team), f, fmt=plistlib.FMT_BINARY)
-        subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", unsigned, "--output", out], check=True)
+        subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", unsigned, "--output", f"{folder}/signed.shortcut"], check=True)
+        wanted = workflow(team)
+        if steps(f"{folder}/signed.shortcut", folder) != (wanted["WFWorkflowActions"], wanted["WFWorkflowTriggers"]):
+            sys.exit("The signed file doesn't hold these steps, so it wasn't saved. Try again.")
+        with open(f"{folder}/signed.shortcut", "rb") as f, open(out, "wb") as saved:
+            saved.write(f.read())

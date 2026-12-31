@@ -32,5 +32,6 @@ python3 scripts/make-shortcut.py "App/Resources/Shortcut/Glowfield Signal.shortc
 ```
 
 - It needs a Mac signed in to iCloud, because Apple signs the file. The file holds action names, the bundle ID and the team ID, and nothing about who made it.
+- The script opens the signed file and checks its steps before saving it. Signing two shortcuts at once once swapped them, and a test one with made-up numbers nearly shipped.
 - The signing certificate in the current file **expires on 25 January 2028**. Make the file again before then.
 - The shortcut names `SendWiFiSignalIntent` and its `details` and `run` parameters. Renaming any of them breaks the copies people have already added.
