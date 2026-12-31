@@ -75,6 +75,7 @@
 - **Here:**
   - `core.yml` runs the Core tests on Ubuntu for every push to `main` and every pull request.
   - `outside-prs.yml` builds and tests forks' pull requests on GitHub's own runners, after a maintainer approves the run.
+  - `mac.yml` runs the Mac app's tests on GitHub's runners. Apple's test launcher needs a signed-in desktop, which the pipeline's build account doesn't have.
 
 ## ADR-8: The Mac app is a second target over the same screens
 

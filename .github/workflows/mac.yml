@@ -1,0 +1,55 @@
+name: Mac app
+
+# Runs the Mac app's tests in its real sandbox. That needs a signed-in desktop, which GitHub's runners have and the
+# private pipeline's build account doesn't. Like every workflow here, it has no secrets (docs/architecture.md, ADR-7).
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "App/**"
+      - "AppTests/**"
+      - "Packages/**"
+      - "project.yml"
+      - ".github/workflows/mac.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Mac tests
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Use the newest Xcode
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build and test
+        run: |
+          set -euo pipefail
+          xcodebuild test -project WiFiMapper.xcodeproj -scheme WiFiMapperMac -destination 'platform=macOS' \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > build.log 2>&1 || {
+              grep -E "error:|Test Case.*failed|\*\* " build.log || tail -50 build.log
+              exit 1
+            }
+          grep -E "Executed|\*\* " build.log
