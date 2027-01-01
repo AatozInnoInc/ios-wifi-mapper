@@ -17,7 +17,7 @@ struct ExportView: View {
     @State private var error: String?
 
     var body: some View {
-        Form {
+        PageList {
             Section {
                 Toggle("PDF report", isOn: $includePDF)
                 Toggle("Measurements (CSV)", isOn: $includeCSV)
@@ -52,7 +52,6 @@ struct ExportView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
         .navigationTitle("Export")
     }
 

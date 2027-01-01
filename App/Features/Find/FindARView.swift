@@ -8,8 +8,10 @@ import WiFiMapperCore
 struct FindARView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
+    @Environment(\.darkTheme) private var theme
     let finder: Finder
     @State private var scene = FindScene()
+    private var colors: FindColors { theme.palette.find }
 
     var body: some View {
         ZStack {
@@ -17,10 +19,11 @@ struct FindARView: View {
             VStack(spacing: 12) {
                 HStack {
                     Spacer()
-                    Button("Done") { dismiss() }.buttonStyle(.borderedProminent)
+                    Button("Done") { dismiss() }.findButton()
                 }
-                if let message = scene.message ?? finder.problem {
-                    Text(message).font(.footnote).padding(10).background(.ultraThinMaterial, in: Capsule())
+                if let message = finder.problem ?? scene.message {
+                    Text(message).font(.footnote).multilineTextAlignment(.center)
+                        .padding(10).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
                 Spacer()
                 VStack(spacing: 4) {
@@ -29,12 +32,12 @@ struct FindARView: View {
                 }
                 .padding()
                 .frame(maxWidth: 420)
-                .background(Theme.ink.opacity(0.75), in: RoundedRectangle(cornerRadius: 24))
+                .background(colors.top.opacity(0.75), in: RoundedRectangle(cornerRadius: 24))
             }
             .padding()
         }
         .environment(\.colorScheme, .dark)
-        .tint(Theme.pink)
+        .tint(colors.warm)
         .statusBarHidden()
         .onAppear {
             finder.use(FloorPlan())
@@ -46,7 +49,7 @@ struct FindARView: View {
             scene.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
-        .onChange(of: finder.estimate) { _, e in scene.show(e) }
+        .onChange(of: finder.estimate) { _, e in scene.show(e, color: UIColor(colors.warm)) }
     }
 
     private var progress: String {
@@ -58,6 +61,17 @@ struct FindARView: View {
         let scene: FindScene
         func makeUIView(context: Context) -> ARView { scene.start() }
         func updateUIView(_ view: ARView, context: Context) {}
+    }
+}
+
+/// The camera straight from a list, following a device of its own.
+struct FollowInAR: View {
+    @State private var finder: Finder
+
+    init(_ emitter: Emitter) { _finder = State(initialValue: Finder(emitter)) }
+
+    var body: some View {
+        FindARView(finder: finder).task { await finder.run() }
     }
 }
 
@@ -105,7 +119,7 @@ final class FindScene {
         if new != message { message = new }
     }
 
-    func show(_ estimate: FindEstimate?) {
+    func show(_ estimate: FindEstimate?, color: UIColor) {
         guard let view else { return }
         if let pin { view.scene.removeAnchor(pin) }
         pin = nil
@@ -113,9 +127,9 @@ final class FindScene {
         // Signal strength says nothing about height, so the light runs from below the phone to above it.
         let middle = Float(position?.y ?? 0)
         let anchor = AnchorEntity(world: SIMD3(Float(estimate.position.x), middle, Float(estimate.position.y)))
-        let beam = ModelEntity(mesh: .generateBox(size: [0.05, 2.6, 0.05], cornerRadius: 0.025), materials: [Self.glow(0.9)])
+        let beam = ModelEntity(mesh: .generateBox(size: [0.05, 2.6, 0.05], cornerRadius: 0.025), materials: [Self.glow(color, 0.9)])
         let width = Float(estimate.uncertainty * 2)
-        let ring = ModelEntity(mesh: .generatePlane(width: width, depth: width, cornerRadius: width / 2), materials: [Self.glow(0.28)])
+        let ring = ModelEntity(mesh: .generatePlane(width: width, depth: width, cornerRadius: width / 2), materials: [Self.glow(color, 0.28)])
         ring.position.y = -1.2
         anchor.addChild(beam)
         anchor.addChild(ring)
@@ -123,8 +137,8 @@ final class FindScene {
         pin = anchor
     }
 
-    private static func glow(_ opacity: Float) -> UnlitMaterial {
-        var m = UnlitMaterial(color: UIColor(Theme.pink))
+    private static func glow(_ color: UIColor, _ opacity: Float) -> UnlitMaterial {
+        var m = UnlitMaterial(color: color)
         m.blending = .transparent(opacity: .init(floatLiteral: opacity))
         return m
     }

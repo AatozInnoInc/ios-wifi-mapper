@@ -68,7 +68,8 @@
 
 - **Rules:** never show a Bluetooth LE UUID as a hardware address, and never suggest the app can hear a radio it can't. Network devices have no signal to follow, so they get offline and online alerts instead.
 - **Hardware addresses of network devices:** Mac only. Answers on Apple's developer forums say iOS 27 keeps them hidden whatever entitlement an app has, so the iPhone app doesn't ask for Topology Observation. On macOS 27, `NeighbourTable` gets them only with that entitlement, which the Mac app doesn't have yet. Until then it lists devices without them.
-- **Finding:** `Finder` follows one device and feeds `FindSession`. Every reading drives the meter. Readings with a position (the AR camera, or a tap on a plan) also feed the location estimate, whose ring is never drawn tighter than 1.5 m. iPhone and iPad can follow Bluetooth LE only; a Mac can follow Wi-Fi and connected classic Bluetooth too.
+- **Finding:** `Finder` follows one device and feeds `FindSession`. Every reading drives the meter. Readings with a position (the AR camera, or a tap on a plan) also feed the location estimate, whose ring is never drawn tighter than 1.5 m. iPhone and iPad can follow Bluetooth LE and, once live signal is set up, the access point they've joined. A Mac can follow any access point, and connected classic Bluetooth.
+- **Into AR:** the Devices tab opens the camera from each Bluetooth and Wi-Fi row, and from Find Your Router in AR. Network devices have no such button, because nothing measures their signal. With several access points, "your router" is the one the phone is on; if the phone changes over while walking, the screen says so, because it no longer hears the one being followed.
 - **Structure:** each source is a `RadioScanner` that listens only while something reads its stream. `RadioModel` collects what they hear in an `EmitterCatalog` and refreshes the screen twice a second.
 
 ## ADR-7: Builds and secrets live outside this public repo
@@ -95,13 +96,22 @@
 - **App ID:** `com.aatozinnovations.com.glowfield`, with Access Wi-Fi Information and Network Topology Observation (registered, not used yet).
 - **Screenshots:** a Debug build launched with `SCREENSHOT_ROUTE` opens one screen on `SampleData`, held in memory. It never reads the real network, and Release builds contain none of it. The Mac app draws its own window, so nothing else on screen can end up in a picture.
 
+## ADR-9: A theme is a set of colors, for dark mode only
+
+- **Choice:** `DarkTheme` lists the themes and `Palette` holds one's colors (`App/Shared/Theme.swift`). Views ask for `@ThemePalette` and never for a theme by name, so adding one means adding a case and its colors. The theme reaches every window, sheet and cover through the environment.
+- **Light mode** always has the plain look. So do reports and exported images, which are drawn in light mode. The Find screens are always dark, so they follow the theme in light mode too.
+- **Signal colors** aren't part of a theme: a heatmap means the same thing in all of them.
+- **Readability:** `ThemeTests` holds every theme to WCAG contrast. Over the camera, plain buttons are white, because no theme color can be counted on there.
+- **Pictures:** `SCREENSHOT_ROUTE=floor-spaceCow` opens a screen in a theme.
+
 ## To confirm on a device (M0 spike)
 
 The code makes these assumptions; each needs a real LiDAR iPhone to check:
 
 1. The Glowfield Signal shortcut returns RSSI and noise about once a second, including while AR runs. Opening Glowfield with Wi-Fi off doesn't bring up an "Automation failed" notice.
-2. After the app is interrupted (a call, or a visit to another app), ARKit relocalizes into the same frame. Check that a test point taken right after lands where expected.
-3. Two rooms captured in one `ARSession` merge with `StructureBuilder` in the session's world frame, so earlier samples still line up.
-4. RoomPlan floor surfaces: `ScanProjection.floorPolygon` accepts corners in local XY or XZ. Check that room outlines match the walls.
-5. The heatmap texture's orientation on the AR floor plane (RealityKit) and in the SceneKit 3D viewer.
-6. The ICMP reply format on Darwin datagram sockets, i.e. whether the reply includes the IP header. The code handles both cases.
+2. Following the joined access point in AR leads to it. The readings come once a second, about a metre's walk apart, and nobody has tried how well that locates a router.
+3. After the app is interrupted (a call, or a visit to another app), ARKit relocalizes into the same frame. Check that a test point taken right after lands where expected.
+4. Two rooms captured in one `ARSession` merge with `StructureBuilder` in the session's world frame, so earlier samples still line up.
+5. RoomPlan floor surfaces: `ScanProjection.floorPolygon` accepts corners in local XY or XZ. Check that room outlines match the walls.
+6. The heatmap texture's orientation on the AR floor plane (RealityKit) and in the SceneKit 3D viewer.
+7. The ICMP reply format on Darwin datagram sockets, i.e. whether the reply includes the IP header. The code handles both cases.

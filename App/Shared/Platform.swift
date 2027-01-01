@@ -63,12 +63,13 @@ extension CGImage {
 /// A page of sections: a list on iPhone and iPad, a grouped form on the Mac, whose lists cut footers off after a line.
 struct PageList<Content: View>: View {
     @ViewBuilder var content: Content
+    @ThemePalette private var palette
 
     var body: some View {
         #if os(macOS)
-        Form { content }.formStyle(.grouped)
+        Form { content }.formStyle(.grouped).themedPage()
         #else
-        List { content }
+        List { Group { content }.listRowBackground(palette.row) }.themedPage()
         #endif
     }
 }
@@ -107,7 +108,11 @@ enum Platform {
         #if os(macOS)
         false
         #else
-        ARWorldTrackingConfiguration.isSupported
+        #if DEBUG
+        // Pictures are taken in a simulator, and show what an iPhone has.
+        if ScreenshotMode.isOn { return true }
+        #endif
+        return ARWorldTrackingConfiguration.isSupported
         #endif
     }
 }

@@ -50,22 +50,26 @@ final class AccessPointScanner: RadioScanner {
         AsyncStream { continuation in
             let watching = Task { await SignalBridge.shared.watch() }
             let following = Task { @MainActor in
-                var last: Date?
+                let started = Date()
+                var joined: Emitter?, asked = Date.distantPast, last: Date?
                 while !Task.isCancelled {
-                    let joined = await NetworkInfo.currentWiFi()
-                    let reading = SignalBridge.shared.latest
-                    if let text = joined.bssid, let address = HardwareAddress(text) {
+                    let isDue = asked.timeIntervalSinceNow < -2
+                    if isDue { (joined, asked) = (await Self.joined(), Date()) }
+                    if let joined {
                         // A level counts once, and only if it's from the access point the phone is on now.
-                        let isNew = reading?.timestamp != last && reading?.bssid.flatMap { HardwareAddress($0) } == address
+                        let reading = SignalBridge.shared.latest
+                        let isNew = reading?.timestamp != last && reading?.bssid.flatMap { HardwareAddress($0) } == joined.address
                         if isNew { last = reading?.timestamp }
-                        continuation.yield(Sighting(
-                            Emitter(kind: .wifiAccessPoint, platformID: address.description, address: address, name: joined.ssid),
-                            rssi: isNew ? reading?.rssi : nil, channel: isNew ? reading?.channel : nil))
-                        status = .listening
+                        if isNew || isDue {
+                            continuation.yield(Sighting(joined, rssi: isNew ? reading?.rssi : nil, channel: isNew ? reading?.channel : nil))
+                        }
+                        let isSilent = SignalBridge.shared.fresh(within: 10) == nil && started.timeIntervalSinceNow < -10
+                        status = isSilent && AppSettings.shared.hasLiveSignal ? .blocked(Self.silent) : .listening
                     } else {
-                        status = .blocked("Join a Wi-Fi network and allow location access to see its access point.")
+                        status = .blocked(Self.notJoined)
                     }
-                    try? await Task.sleep(for: .seconds(2))
+                    // Often, so that a reading is put down where the phone was when it came.
+                    try? await Task.sleep(for: .milliseconds(300))
                 }
             }
             continuation.onTermination = { _ in
@@ -73,6 +77,16 @@ final class AccessPointScanner: RadioScanner {
                 following.cancel()
             }
         }
+    }
+
+    static let notJoined = "Join a Wi-Fi network and allow location access to see its access point."
+    private static let silent = "No live signal. Close Glowfield and open it again, or check Settings › Live Signal."
+
+    /// The access point this device is connected to.
+    static func joined() async -> Emitter? {
+        let wifi = await NetworkInfo.currentWiFi()
+        guard let address = wifi.bssid.flatMap({ HardwareAddress($0) }) else { return nil }
+        return Emitter(kind: .wifiAccessPoint, platformID: address.description, address: address, name: wifi.ssid)
     }
     #endif
 }

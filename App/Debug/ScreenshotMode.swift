@@ -7,9 +7,11 @@ import WiFiMapperCore
 /// on sample data, held in memory, and touches neither the network nor saved projects, so a picture never shows a
 /// real network, device or home. Release builds, which is what TestFlight gets, contain none of this.
 enum ScreenshotMode {
-    /// "signal-dark" is the signal screen in dark mode.
-    static let route = ProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]?.replacing("-dark", with: "")
-    static let isDark = ProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]?.hasSuffix("-dark") == true
+    /// "signal-dark" is the signal screen in dark mode, and "signal-spaceCow" in that theme.
+    private static let request = ProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]?.split(separator: "-", maxSplits: 1).map(String.init)
+    static let route = request?.first
+    private static let look = request?.count == 2 ? request?.last : nil
+    static let isDark = look != nil
     static var isOn: Bool { route != nil }
     /// A stopped clock, so dates don't change the pictures from one day to the next.
     static let now = Date(timeIntervalSince1970: 1_781_535_600) // 2026-06-15 15:00 UTC
@@ -22,6 +24,7 @@ enum ScreenshotMode {
         d.set(true, forKey: "hasOnboarded")
         d.set(UnitSystem.metric.rawValue, forKey: "units")
         d.set(true, forKey: "hasLiveSignal")
+        d.set(look, forKey: "darkTheme")
         return d
     }
 }

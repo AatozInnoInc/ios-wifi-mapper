@@ -26,7 +26,7 @@ enum FullPageCapture {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) }),
               let frameView = window.contentView?.superview else { return }
         // Pictures shouldn't depend on this Mac's appearance, its display's height, or the size the window last had.
-        NSApp.appearance = NSAppearance(named: .aqua)
+        NSApp.appearance = NSAppearance(named: ScreenshotMode.isDark ? .darkAqua : .aqua)
         allowAnyHeight(window)
         window.setContentSize(NSSize(width: 1080, height: 720))
         try? await Task.sleep(for: .milliseconds(300))

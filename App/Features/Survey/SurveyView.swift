@@ -56,7 +56,7 @@ struct SurveyView: View {
             }
         }
         // Light text on dark glass, whatever the camera sees.
-        .environment(\.colorScheme, .dark)
+        .alwaysDark()
         .statusBarHidden()
         .task { await bridge.watch() }
         .onChange(of: scenePhase) { _, phase in
@@ -214,6 +214,7 @@ struct SurveyControls: View {
     let finishRoom: () -> Void
     let test: () -> Void
     let mark: () -> Void
+    @ThemePalette private var palette
 
     var body: some View {
         VStack(spacing: 10) {
@@ -227,7 +228,9 @@ struct SurveyControls: View {
                 Spacer()
                 Toggle(isOn: $showHeatFloor) { Image(systemName: "square.grid.3x3.fill") }
                     .accessibilityLabel("Heatmap on floor")
+                    .tint(showHeatFloor ? palette.accent : .white)
                 Toggle(isOn: $walkMode) { Label("Walk", systemImage: "figure.walk") }
+                    .tint(walkMode ? palette.accent : .white)
             }
             .toggleStyle(.button)
             // Two rows: three buttons side by side leave too little room for their names.
@@ -240,6 +243,7 @@ struct SurveyControls: View {
                 Button(action: mark) { wide("Mark", "wifi.router") }.disabled(!canMark)
             }
             .buttonStyle(.bordered)
+            .tint(.white) // A theme's color can't be counted on over whatever the camera sees.
             Button(action: test) { wide(isMeasuring ? "Testing…" : "Test Here", "wifi").font(.headline).padding(.vertical, 6) }
                 .prominent()
                 .disabled(!canTest)

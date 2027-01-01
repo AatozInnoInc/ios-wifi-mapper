@@ -35,6 +35,19 @@ import Testing
         #expect(bluetooth.trend == .steady)
     }
 
+    /// An iPhone hears the access point it's on once a second, give or take a couple of dB even when it's still.
+    @Test func noticesTrendsAtOneReadingASecond() {
+        func trend(risingBy step: Double) -> RSSIFilter.Trend {
+            var f = FindGuide.filter(for: .wifiAccessPoint, interval: 1)
+            for i in 0..<8 { f.add(-70 + Double(i) * step + (i.isMultiple(of: 2) ? 1.5 : -1.5), at: Date(timeIntervalSince1970: Double(i))) }
+            return f.trend
+        }
+        #expect(trend(risingBy: 1) == .warmer)
+        #expect(trend(risingBy: -1) == .colder)
+        #expect(trend(risingBy: 0) == .steady)
+        #expect(FindGuide.patience(for: .wifiAccessPoint, interval: 1) < FindGuide.patience(for: .wifiAccessPoint))
+    }
+
     @Test func forgettingPositionsKeepsTheMeter() {
         var session = FindSession(target: FindTarget(name: "Lamp"), emitterID: "a")
         session.record(EmitterObservation(emitterID: "a", rssi: -60, position: [1, 1, 1]))

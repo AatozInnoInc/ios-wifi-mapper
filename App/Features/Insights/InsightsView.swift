@@ -133,6 +133,7 @@ struct InsightsView: View {
 struct RecommendationRow: View {
     let rec: Recommendation
     var isSelected = false
+    @ThemePalette private var palette
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -147,7 +148,7 @@ struct RecommendationRow: View {
             }
         }
         .padding(.vertical, 4)
-        .listRowBackground(isSelected ? color.opacity(0.12) : nil)
+        .listRowBackground(isSelected ? color.opacity(0.12) : palette.row)
     }
 
     private var icon: String {

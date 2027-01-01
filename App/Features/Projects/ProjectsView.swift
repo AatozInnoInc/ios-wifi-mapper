@@ -10,6 +10,7 @@ struct ProjectsView: View {
     @State private var showNew = false
     @State private var importing = false
     @State private var importError: String?
+    @ThemePalette private var palette
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -42,9 +43,11 @@ struct ProjectsView: View {
                             }
                         }
                         .onDelete { idx in delete(idx.map { projects[$0] }) }
+                        .listRowBackground(palette.row)
                     }
                 }
             }
+            .themedPage()
             .navigationTitle("Projects")
             .navigationDestination(for: ProjectRecord.self) { ProjectDetailView(project: $0) }
             .navigationDestination(for: FloorRecord.self) { FloorDetailView(floor: $0) }
@@ -100,11 +103,10 @@ struct NewProjectSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PageList {
                 TextField("Name (e.g. Home, Office)", text: $name)
                 TextField("Address (optional)", text: $address)
             }
-            .formStyle(.grouped)
             .navigationTitle("New Project")
             .inlineTitle()
             .toolbar {
@@ -232,11 +234,10 @@ struct NewFloorSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PageList {
                 TextField("Name (e.g. Upstairs, Basement)", text: $name)
                 Stepper("Level \(level)", value: $level, in: -3...20)
             }
-            .formStyle(.grouped)
             .navigationTitle("New Floor")
             .inlineTitle()
             .toolbar {

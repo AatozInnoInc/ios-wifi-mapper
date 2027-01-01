@@ -5,6 +5,7 @@ import WiFiMapperCore
 /// Following one device: the meter, and where the device probably is, on a floor plan or in AR.
 struct FindView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.darkTheme) private var theme
     @Query(sort: \FloorRecord.createdAt) private var floors: [FloorRecord]
     @State private var finder: Finder
     @State private var floor: FloorRecord?
@@ -21,7 +22,7 @@ struct FindView: View {
         ScrollView {
             VStack(spacing: 20) {
                 if let problem = finder.problem {
-                    Text(problem).font(.callout).foregroundStyle(Theme.orange).neonCard()
+                    Text(problem).font(.callout).foregroundStyle(theme.palette.find.hot).findCard()
                 }
                 FindMeter(finder: finder)
                 Text(finder.advice.hint)
@@ -35,7 +36,7 @@ struct FindView: View {
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
-        .synthwave()
+        .findPage()
         .navigationTitle(finder.emitter.name ?? "Unnamed device")
         .inlineTitle()
         .toolbar {
@@ -67,7 +68,7 @@ struct FindView: View {
             }
             #if os(iOS)
             if Platform.hasAR {
-                Button("Show It in AR", systemImage: "arkit") { showsAR = true }.buttonStyle(.borderedProminent)
+                Button("Show It in AR", systemImage: "arkit") { showsAR = true }.findButton()
             }
             #endif
             if floor == nil {
@@ -85,7 +86,7 @@ struct FindView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .neonCard()
+        .findCard()
     }
 
     private var heading: some View { Text("Where it is").font(.headline).foregroundStyle(.white) }

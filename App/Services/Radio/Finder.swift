@@ -20,23 +20,30 @@ final class Finder {
     @ObservationIgnored private var plan = FloorPlan()
     @ObservationIgnored private var lastHeard = Date.distantPast
     @ObservationIgnored private var needsEstimate = false
+    /// The phone has left the access point being followed for another, and only hears that one now.
+    @ObservationIgnored private var hasSwitched = false
+    #if os(macOS)
+    private static let wifiInterval = 4.0
+    #else
+    private static let wifiInterval = 1.0
+    #endif
     /// Where the device is now, when something such as AR knows.
     @ObservationIgnored var position: () -> WorldPoint? = { nil }
 
-    /// Whether this platform gives a steady enough signal from this kind of radio to walk by. iPhone and iPad only learn
-    /// the level of the access point they've joined, and only once live signal is set up.
+    /// Whether this device gives a steady enough signal from this kind of radio to walk by. iPhone and iPad only learn the
+    /// level of the access point they've joined, and only once live signal is set up.
     static func canFollow(_ kind: RadioKind) -> Bool {
         #if os(macOS)
         [.bluetoothLE, .bluetoothClassic, .wifiAccessPoint].contains(kind)
         #else
-        kind == .bluetoothLE
+        kind == .bluetoothLE || (kind == .wifiAccessPoint && AppSettings.shared.hasLiveSignal)
         #endif
     }
 
     init(_ emitter: Emitter) {
         self.emitter = emitter
         session = FindSession(target: FindTarget(address: emitter.address, name: emitter.name), emitterID: emitter.id,
-                              filter: FindGuide.filter(for: emitter.kind))
+                              filter: FindGuide.filter(for: emitter.kind, interval: Self.wifiInterval))
     }
 
     /// Runs until the task is cancelled.
@@ -55,7 +62,11 @@ final class Finder {
         defer { clicker.stop() }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { @MainActor in
-                for await s in scanner.sightings() where s.emitter.id == self.emitter.id {
+                for await s in scanner.sightings() {
+                    #if os(iOS)
+                    if self.emitter.kind == .wifiAccessPoint { self.hasSwitched = s.emitter.id != self.emitter.id }
+                    #endif
+                    guard s.emitter.id == self.emitter.id else { continue }
                     var o = s.observation
                     o.position = self.position()
                     self.hear(o)
@@ -63,7 +74,11 @@ final class Finder {
             }
             group.addTask { @MainActor in
                 while !Task.isCancelled {
-                    if case .blocked(let why) = scanner.status { self.problem = why } else { self.problem = nil }
+                    if case .blocked(let why) = scanner.status {
+                        self.problem = why
+                    } else {
+                        self.problem = self.hasSwitched ? Self.switched : nil
+                    }
                     self.refresh()
                     try? await Task.sleep(for: .milliseconds(250))
                 }
@@ -116,7 +131,7 @@ final class Finder {
         let now = Date()
         #endif
         advice = FindGuide.advice(closeness: closeness, trend: session.filter.trend, silence: now.timeIntervalSince(lastHeard),
-                                  patience: FindGuide.patience(for: emitter.kind))
+                                  patience: FindGuide.patience(for: emitter.kind, interval: Self.wifiInterval))
     }
 
     /// Searching the whole floor takes a moment, so it happens off the main thread.
@@ -128,6 +143,8 @@ final class Finder {
         // Positions may have started over meanwhile.
         if !spots.isEmpty { estimate = found }
     }
+
+    private static let switched = "Your device has switched to another access point. Walk back until it reconnects, or go back and follow the new one."
 
     private static func scanner(for kind: RadioKind) -> (any RadioScanner)? {
         switch kind {

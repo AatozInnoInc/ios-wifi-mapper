@@ -12,12 +12,16 @@ public enum FindGuide {
 
     /// Radios differ in how often they can be heard. A Mac's Wi-Fi scan takes seconds; Bluetooth devices repeat
     /// themselves several times a second. Following both with one set of numbers would make one of them useless.
-    public static func filter(for kind: RadioKind) -> RSSIFilter {
-        kind == .wifiAccessPoint ? RSSIFilter(smoothing: 0.6, trendWindow: 20, trendThreshold: 0.25) : RSSIFilter()
+    /// `interval` is how many seconds apart a Wi-Fi access point's readings come: an iPhone hears its own every second.
+    public static func filter(for kind: RadioKind, interval: TimeInterval = 4) -> RSSIFilter {
+        if isSlow(kind, interval) { return RSSIFilter(smoothing: 0.6, trendWindow: 20, trendThreshold: 0.25) }
+        return kind == .wifiAccessPoint ? RSSIFilter(smoothing: 0.5, trendWindow: 8, trendThreshold: 0.4) : RSSIFilter()
     }
 
     /// Seconds without a reading before it counts as lost.
-    public static func patience(for kind: RadioKind) -> TimeInterval { kind == .wifiAccessPoint ? 25 : 10 }
+    public static func patience(for kind: RadioKind, interval: TimeInterval = 4) -> TimeInterval { isSlow(kind, interval) ? 25 : 10 }
+
+    private static func isSlow(_ kind: RadioKind, _ interval: TimeInterval) -> Bool { kind == .wifiAccessPoint && interval > 2 }
 
     public static func advice(closeness: Double?, trend: RSSIFilter.Trend, silence: TimeInterval,
                               patience: TimeInterval) -> Advice {

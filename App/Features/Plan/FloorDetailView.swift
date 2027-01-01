@@ -71,6 +71,7 @@ enum MapLayerBuilder {
 struct FloorDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
+    @ThemePalette private var palette
     @Bindable var floor: FloorRecord
     @State private var surveyID: UUID?
     @State private var mode: MapMode = .metric(.rssi)
@@ -207,7 +208,7 @@ struct FloorDetailView: View {
                 Section("Test points") {
                     ForEach(samples.filter { $0.kind == .point }.reversed()) { s in
                         SampleRow(sample: s, grade: settings.grade, room: plan.room(containing: s.planPoint)?.name)
-                            .listRowBackground(s.id == selectedSample ? Color.accentColor.opacity(0.15) : nil)
+                            .listRowBackground(s.id == selectedSample ? (palette.accent ?? .accentColor).opacity(0.15) : palette.row)
                             .contextMenu {
                                 Button("Delete Test Point", systemImage: "trash", role: .destructive) { deleteSamples([s.id]) }
                             }
