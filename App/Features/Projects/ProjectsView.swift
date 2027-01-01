@@ -18,7 +18,7 @@ struct ProjectsView: View {
                     ContentUnavailableView {
                         Label("No projects yet", systemImage: "house.lodge")
                     } description: {
-                        Text("A project is a building: scan its floors in AR, test Wi-Fi as you walk, and see where coverage drops.")
+                        Text("A project is a building: map its floors, test Wi-Fi as you walk, and see where coverage drops.")
                     } actions: {
                         Button("New Project") { showNew = true }
                             .prominent()

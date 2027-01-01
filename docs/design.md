@@ -57,7 +57,7 @@ ios-wifi-mapper/
 - **Info.plist:**
   - Usage strings: `NSCameraUsageDescription`, `NSLocationWhenInUseUsageDescription` (required for SSID/BSSID), `NSLocalNetworkUsageDescription`.
   - `NSBonjourServices`; `LSApplicationQueriesSchemes: [shortcuts]`.
-  - `UIRequiredDeviceCapabilities: [arkit]`.
+  - No `UIRequiredDeviceCapabilities`. Every iPhone and iPad on iOS 17 has AR, and with `arkit` listed Apple warned about Vision Pro after each upload (ITMS-90984). `Platform.hasAR` hides the AR choices where there is none.
 - **No third-party Swift dependencies.** XcodeGen is installed only on the CI runner (`brew install xcodegen`).
 
 ## Feature design

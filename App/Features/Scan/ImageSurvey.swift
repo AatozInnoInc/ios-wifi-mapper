@@ -110,8 +110,8 @@ struct ImageCalibrationView: View {
     }
 }
 
-/// Survey without AR: mark where you're standing on the plan, then test. The Mac surveys every kind of plan this way;
-/// iPhone and iPad use it for imported images.
+/// Survey without AR: mark where you're standing on the plan, then test. Devices without AR, such as Macs,
+/// survey every kind of plan this way; iPhone and iPad use it for imported images.
 struct ManualSurveyView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -171,6 +171,11 @@ struct ManualSurveyView: View {
             }
             .navigationTitle("\(PlatformText.tap) where you are")
             .inlineTitle()
+            #if os(iOS)
+            // The plan reaches under the bar, and the title would be black on its blue.
+            .toolbarBackground(.bar, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }

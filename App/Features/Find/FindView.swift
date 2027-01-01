@@ -1,9 +1,6 @@
 import SwiftData
 import SwiftUI
 import WiFiMapperCore
-#if os(iOS)
-import ARKit
-#endif
 
 /// Following one device: the meter, and where the device probably is, on a floor plan or in AR.
 struct FindView: View {
@@ -69,7 +66,7 @@ struct FindView: View {
                 }
             }
             #if os(iOS)
-            if ARWorldTrackingConfiguration.isSupported {
+            if Platform.hasAR {
                 Button("Show It in AR", systemImage: "arkit") { showsAR = true }.buttonStyle(.borderedProminent)
             }
             #endif

@@ -10,6 +10,7 @@ import AppKit
 typealias PlatformImage = NSImage
 typealias PlatformColor = NSColor
 #else
+import ARKit
 import UIKit
 typealias PlatformImage = UIImage
 typealias PlatformColor = UIColor
@@ -96,6 +97,17 @@ extension View {
         sheet(item: item) { content($0).frame(minWidth: 860, minHeight: 640) }
         #else
         fullScreenCover(item: item, content: content)
+        #endif
+    }
+}
+
+enum Platform {
+    /// Every iPhone and iPad we support has AR. Macs don't, and neither does the iPad app on Vision Pro, or a simulator.
+    static var hasAR: Bool {
+        #if os(macOS)
+        false
+        #else
+        ARWorldTrackingConfiguration.isSupported
         #endif
     }
 }

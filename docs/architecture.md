@@ -74,7 +74,7 @@
 ## ADR-7: Builds and secrets live outside this public repo
 
 - **Problem:** releases are built on a self-hosted Mac. A fork's pull request can edit workflow files, so a runner or a secret attached to a public repo is within a stranger's reach.
-- **Choice:** this repo has no self-hosted runner and no secrets. A separate private pipeline watches this repo's own branches, builds them, and reports back with a commit status, screenshots and TestFlight builds. It refuses commits that exist only in a fork.
+- **Choice:** this repo has no self-hosted runner and no secrets. A separate private pipeline watches this repo's own branches, builds them, and reports back with a commit status and screenshots. Builds go to TestFlight only from `main`; a pull request's release build is signed and checked, then thrown away. It refuses commits that exist only in a fork.
 - **Here:**
   - `core.yml` runs the Core tests on Ubuntu for every push to `main` and every pull request.
   - `outside-prs.yml` builds and tests forks' pull requests on GitHub's own runners, after a maintainer approves the run.
