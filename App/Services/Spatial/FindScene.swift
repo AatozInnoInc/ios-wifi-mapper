@@ -19,6 +19,8 @@ final class FindScene {
 
     private(set) var message: String?
     private(set) var direction: Direction?
+    /// `ARStage.light`, in steps of a tenth so that the screen isn't redrawn all the time.
+    private(set) var light = 1.0
     @ObservationIgnored private var stage: ARStage?
     @ObservationIgnored private var colors = ARColors(.standard)
     @ObservationIgnored private var closeness: Double?
@@ -26,6 +28,17 @@ final class FindScene {
     @ObservationIgnored private var beacon: Beacon?
     @ObservationIgnored private var trail: [Trail.Key: (spot: Entity, closeness: Double)] = [:]
     @ObservationIgnored private var floor: Float?
+    /// When tracking first worked, by the stage's clock.
+    @ObservationIgnored private var trackingSince: TimeInterval?
+    /// How far the ripples go: to the wall or whatever else stands in the way, or they'd seem to climb it.
+    @ObservationIgnored private var reach: Float = FindScene.farthest
+    @ObservationIgnored private var clear = [Float](repeating: FindScene.farthest, count: 3)
+    @ObservationIgnored private var ray = 0
+
+    /// Far enough to be seen on the floor a few steps ahead.
+    private static let farthest: Float = 4.5
+    /// Seconds to wait for ARKit to find the floor before guessing.
+    private static let patience: TimeInterval = 8
 
     /// The phone's position, while tracking is good enough to trust it.
     var position: WorldPoint? {
@@ -51,9 +64,9 @@ final class FindScene {
             guard let self, let stage else { return }
             listener?.position = [stage.eye.x, self.floorLevel + 0.02, stage.eye.z]
         }
-        // Wide enough to reach the floor the camera sees, a few steps ahead.
-        stage.ripple(on: listener, radius: 4.5, period: { [weak self] in self?.pace ?? 2.4 }, count: 3, color: colors.cool, opacity: 0.9)
+        stage.ripple(on: listener, radius: { [weak self] in self?.reach ?? 1 }, period: { [weak self] in self?.pace ?? 2.4 }, count: 3, color: colors.cool, opacity: 0.9)
         self.listener = listener
+        stage.root.isEnabled = isFloorKnown
         return stage.view
     }
 
@@ -74,9 +87,22 @@ final class FindScene {
     /// Signal strength says nothing about height, so everything stands on the floor.
     private var floorLevel: Float { floor ?? (stage?.eye.y ?? 0) - Float(FloorLevel.guess) }
 
+    /// Nothing is drawn before, because it would hang in the air or sink.
+    private var isFloorKnown: Bool {
+        floor != nil || trackingSince.map { (stage?.time ?? 0) - $0 > Self.patience } ?? false
+    }
+
     private func tick() {
-        updateMessage()
         guard let stage else { return }
+        if trackingSince == nil, position != nil { trackingSince = stage.time }
+        updateMessage()
+        if stage.root.isEnabled != isFloorKnown { stage.root.isEnabled = isFloorKnown }
+        let step = (Double(stage.light) * 10).rounded() / 10
+        if step != light {
+            light = step
+            for t in trail.values { glow(t.spot) }
+        }
+        lookAhead(stage)
         if let found = FloorLevel.find(in: stage.view.session.currentFrame).map(Float.init), abs(found - (floor ?? .infinity)) > 0.03 {
             floor = found
             beacon?.stand(on: found)
@@ -87,6 +113,29 @@ final class FindScene {
         if let new, let old = direction, new.isInView == old.isInView, abs(new.turn - old.turn) < 0.04, abs(new.distance - old.distance) < 0.15 { return }
         if new != direction { direction = new }
     }
+
+    /// Feels for walls and furniture over the floor ahead, one way at a time: left, middle and right.
+    private func lookAhead(_ stage: ARStage) {
+        let ahead = SIMD2(stage.gaze.x, stage.gaze.z)
+        // Looking down, there's only floor in view.
+        guard floor != nil, stage.view.session.currentFrame != nil, simd_length(ahead) > 0.25 else { return }
+        ray = (ray + 1) % clear.count
+        let angle = atan2(ahead.y, ahead.x) + Float(ray - 1) * 0.4
+        let far = SIMD3(stage.eye.x + cos(angle) * Self.farthest, floorLevel, stage.eye.z + sin(angle) * Self.farthest)
+        let query = ARRaycastQuery(origin: stage.eye, direction: simd_normalize(far - stage.eye), allowing: .estimatedPlane, alignment: .any)
+        clear[ray] = Self.reach(from: stage.eye, hit: stage.view.session.raycast(query).first?.worldTransform.columns.3, floor: floorLevel)
+        reach += (clear.min()! - reach) * 0.25
+    }
+
+    /// How far a ring can go before it meets `hit`, unless that's the floor itself.
+    static func reach(from eye: SIMD3<Float>, hit: SIMD4<Float>?, floor: Float) -> Float {
+        guard let hit, hit.y > floor + 0.15 else { return farthest }
+        return max(0.8, min(farthest, simd_length(SIMD2(hit.x - eye.x, hit.z - eye.z))))
+    }
+
+    /// How wide the beacon is, as a share of its full size: up close it slims down, or it would fill the screen and hide the
+    /// very thing it points at.
+    static func beaconWidth(at distance: Float) -> Float { max(0.14, min(1, distance / 2.2)) }
 
     private func direction(to target: SIMD3<Float>, _ stage: ARStage) -> Direction? {
         guard var d = Self.direction(to: target, from: stage.eye, looking: stage.gaze) else { return nil }
@@ -110,7 +159,7 @@ final class FindScene {
         if ScreenshotMode.isOn { return }
         #endif
         let new: String? = switch stage?.view.session.currentFrame?.camera.trackingState {
-        case .normal: nil
+        case .normal: isFloorKnown ? nil : "Point the phone at the floor for a moment."
         case .limited(.excessiveMotion): "Slow down."
         case .limited(.insufficientFeatures): "Too little detail here. Point at furniture or textured walls."
         default: "Move the phone slowly to start tracking."
@@ -146,6 +195,7 @@ final class FindScene {
             let dot = Glow.disc(.ring, 0.16, color, 1)
             dot.position.y = 0.004
             spot.addChild(dot)
+            glow(spot)
             stage.root.addChild(spot)
             stage.animate(spot, rest: 1) { [weak spot] t in spot?.scale = .init(repeating: max(0.01, min(1, t / 0.35))) }
             trail[s.key] = (spot, s.closeness)
@@ -154,6 +204,10 @@ final class FindScene {
             old.spot.removeFromParent()
             trail[key] = nil
         }
+    }
+
+    private func glow(_ spot: Entity) {
+        for case let part as ModelEntity in spot.children { part.setGlow(0.8 * (stage?.light ?? 1)) }
     }
 
     func show(_ estimate: FindEstimate?) {
@@ -200,34 +254,65 @@ private final class Beacon {
     private let colors: ARColors
     private let pace: () -> Float
     private let base = Entity()
+    private let column = Entity()
+    private let pool: ModelEntity
     private var boundary: Entity?
-    private var rings = Entity()
+    private let rings = Entity()
     private var radius: Float = 0
+    /// Along the floor, from the eye.
+    private var distance: Float = 3
     /// Where it stands, or is gliding to.
     private(set) var target: SIMD3<Float>
 
     init(at target: SIMD3<Float>, radius: Float, _ colors: ARColors, on stage: ARStage, pace: @escaping () -> Float) {
         (self.target, self.colors, self.stage, self.pace) = (target, colors, stage, pace)
+        pool = Glow.disc(.halo, 1.2, colors.findAccent, 0.9)
         base.position = target
         stage.root.addChild(base)
 
-        let column = Entity()
         column.position.y = 1.3
         // Neon needs the dark around it, which a bright room doesn't have.
         let shade = Glow.panel(.beam, 2, 2.6, colors.card, 0.5)
         shade.position.z = -0.01
-        column.addChild(shade)
-        column.addChild(Glow.panel(.beam, 1.1, 2.6, colors.findAccent, 0.95))
+        let body = Glow.panel(.beam, 1.1, 2.6, colors.findAccent, 0.95)
         let core = Glow.panel(.beam, 0.36, 2.6, colors.hot, 0.95)
         core.position.z = 0.01
-        column.addChild(core)
+        for e in [shade, body, core] { column.addChild(e) }
         base.addChild(column)
         stage.face(column, upright: true)
-        let pool = Glow.disc(.halo, 1.2, colors.findAccent, 0.9)
         pool.position.y = 0.03
         base.addChild(pool)
-        addStars()
+        rings.position.y = 0.026
+        base.addChild(rings)
+        stage.eachFrame(column) { [weak self, weak shade, weak body, weak core] in
+            guard let self else { return }
+            let strength = self.fitToView()
+            shade?.setGlow(0.5 * strength)
+            body?.setGlow(0.95 * strength)
+            core?.setGlow(0.95 * strength)
+        }
         resize(radius)
+        // They stay around the beacon, in front of whoever walks up to it.
+        stage.ripple(on: rings, radius: { [weak self] in self.map { min($0.radius, max(0.35, $0.distance * 0.6)) } ?? 1 }, period: pace,
+                     color: colors.hot, opacity: 0.8)
+        addStars()
+    }
+
+    /// Called on every frame. Returns how strongly the column glows.
+    private func fitToView() -> Float {
+        let at = base.position(relativeTo: nil)
+        distance = simd_length(SIMD2(at.x - stage.eye.x, at.z - stage.eye.z))
+        let width = FindScene.beaconWidth(at: distance)
+        if abs(column.scale.x - width) > 0.005 {
+            column.scale.x = width
+            pool.scale = [1.2 * max(0.3, width), 1, 1.2 * max(0.3, width)]
+        }
+        let strength = stage.light * (0.6 + 0.4 * simd_smoothstep(0.4, 1.5, distance))
+        pool.setGlow(0.9 * strength)
+        // From inside the circle it's all around, and seems to run up the furniture.
+        let outside = simd_smoothstep(radius * 0.85, radius * 1.15, distance)
+        for part in boundary?.children.compactMap({ $0 as? ModelEntity }) ?? [] { part.setGlow(0.85 * stage.light * outside) }
+        return strength
     }
 
     /// A few of the icon's stars, rising slowly around the column.
@@ -239,12 +324,14 @@ private final class Beacon {
             let star = Glow.panel(.star, p.size, p.size, i % 2 == 0 ? colors.hot : colors.cool, 0)
             base.addChild(star)
             stage.face(star)
-            stage.animate(star, rest: 0) { [weak star] t in
+            stage.animate(star, rest: 0) { [weak self, weak star] t in
+                let spread = max(0.35, FindScene.beaconWidth(at: self?.distance ?? 3))
                 let way = (p.start + t / 7).truncatingRemainder(dividingBy: 1)
                 let angle = p.angle + t * 0.25
-                star?.position = [cos(angle) * p.out, 0.2 + way * 2, sin(angle) * p.out]
+                star?.position = [cos(angle) * p.out * spread, 0.2 + way * 2, sin(angle) * p.out * spread]
+                star?.scale = [p.size * spread, p.size * spread, 1]
                 let twinkle = 0.75 + 0.25 * sin(t * 3 + p.angle * 5)
-                star?.setGlow(twinkle * min(1, way * 6, (1 - way) * 4))
+                star?.setGlow(twinkle * (self?.stage.light ?? 1) * min(1, way * 6, (1 - way) * 4))
             }
         }
     }
@@ -253,15 +340,10 @@ private final class Beacon {
         guard abs(new - radius) > 0.05 else { return }
         radius = new
         boundary?.removeFromParent()
-        rings.removeFromParent()
         let circle = Glow.circle(radius: new, width: 0.12, colors.findAccent, 0.9)
         circle.position.y = 0.022
         base.addChild(circle)
         boundary = circle
-        rings = Entity()
-        rings.position.y = 0.026
-        base.addChild(rings)
-        stage.ripple(on: rings, radius: new, period: pace, color: colors.hot, opacity: 0.8)
     }
 
     /// Glides there, so that it's clear this is the same guess getting better.

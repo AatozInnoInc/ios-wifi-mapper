@@ -15,6 +15,8 @@ final class ARStage {
     private(set) var eye = SIMD3<Float>.zero
     private(set) var gaze = SIMD3<Float>(0, 0, -1)
     private(set) var time: TimeInterval = 0
+    /// How strongly to glow: 1 in a lit room, less in a dark one.
+    private(set) var light: Float = 1
     /// Called about ten times a second.
     var onTick: (() -> Void)?
 
@@ -34,7 +36,9 @@ final class ARStage {
         #else
         self.isStill = isStill
         #endif
-        view.renderOptions.insert(.disableMotionBlur)
+        // Everything drawn is its own light, so effects that blend objects into the room would only cost time.
+        view.renderOptions.formUnion([.disableMotionBlur, .disableDepthOfField, .disableCameraGrain, .disableGroundingShadows,
+                                      .disableAREnvironmentLighting, .disablePersonOcclusion, .disableFaceMesh])
         view.scene.addAnchor(root)
         updates = view.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
             self?.advance(event.deltaTime)
@@ -48,6 +52,9 @@ final class ARStage {
         #endif
         return ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
     }
+
+    /// ARKit calls a well-lit room 1000.
+    static func light(in lumens: CGFloat) -> Float { max(0.45, min(1, (Float(max(0, lumens)) / 700).squareRoot())) }
 
     func stop() {
         updates?.cancel()
@@ -64,6 +71,7 @@ final class ARStage {
         for s in steps { s.run() }
         if time - lastTick >= 0.1 {
             lastTick = time
+            if let lumens = view.session.currentFrame?.lightEstimate?.ambientIntensity { light += (Self.light(in: lumens) - light) * 0.1 }
             onTick?()
             #if DEBUG
             PictureRoom.drew()
@@ -103,22 +111,28 @@ final class ARStage {
     func labelSize(at p: SIMD3<Float>) -> Float { max(1, min(2, simd_distance(p, eye) / 2.2)) }
 
     /// Rings that spread over the floor from `parent`, out to `radius` metres, one every `period` seconds.
-    func ripple(on parent: Entity, radius: Float, period: @escaping () -> Float, count: Int = 2, color: UIColor, opacity: Float = 0.8) {
-        let isStill = isStill
+    func ripple(on parent: Entity, radius: @escaping () -> Float, period: @escaping () -> Float, count: Int = 2, color: UIColor, opacity: Float = 0.8) {
         for i in 0..<count {
             let ring = Glow.disc(.wave, 1, color, 0)
             parent.addChild(ring)
+            /// `way` is how much of the way out it is, from 0 to 1.
+            let draw = { [weak self, weak ring] (way: Float) in
+                ring?.scale = .init(repeating: max(0.01, way * radius() * 2 / 0.9))
+                // Strong most of the way: only what's a few steps ahead is in view.
+                ring?.setGlow(opacity * (self?.light ?? 1) * (1 - simd_smoothstep(0.55, 1, way)) * min(1, way * 6))
+            }
+            if isStill {
+                // A third and two thirds of the way out.
+                eachFrame(ring) { draw(Float(i + 1) / Float(count + 1)) }
+                continue
+            }
             // Its own clock, so that a change of pace doesn't make it jump.
             var phase = Float(i) / Float(count), last: Float?
-            animate(ring, rest: 0) { [weak ring] age in
+            animate(ring, rest: 0) { age in
                 phase += (age - (last ?? age)) / max(0.2, period() * Float(count))
                 last = age
                 let t = phase - phase.rounded(.down)
-                // In a still picture the rings stand a third and two thirds of the way out.
-                let reach = isStill ? Float(i + 1) / Float(count + 1) : 1 - (1 - t) * (1 - t)
-                ring?.scale = .init(repeating: max(0.01, reach * radius * 2 / 0.9))
-                // Strong most of the way: only what's a few steps ahead is in view.
-                ring?.setGlow(opacity * (1 - simd_smoothstep(0.55, 1, reach)) * min(1, reach * 6))
+                draw(1 - (1 - t) * (1 - t))
             }
         }
     }
@@ -126,16 +140,34 @@ final class ARStage {
 
 /// How high the floor is, from the surfaces ARKit has found.
 enum FloorLevel {
-    /// The lowest one it calls a floor, or else the lowest level surface well below the eye.
-    static func find(in frame: ARFrame?) -> Double? {
-        guard let frame else { return nil }
-        let eye = frame.camera.transform.columns.3.y
-        let level = frame.anchors.compactMap { $0 as? ARPlaneAnchor }.filter { $0.alignment == .horizontal }
-            .map { (y: $0.transform.columns.3.y, isFloor: $0.classification == .floor) }
-            .filter { $0.y < eye - 0.5 }
-        return (level.filter(\.isFloor).map(\.y).min() ?? level.map(\.y).min()).map(Double.init)
+    struct Surface {
+        var y: Float
+        /// Square metres.
+        var area: Float
+        enum Kind { case floor, furniture, unknown }
+        var kind: Kind
     }
 
-    /// A phone in the hand, until ARKit has seen the floor.
+    static func find(in frame: ARFrame?) -> Double? {
+        guard let frame else { return nil }
+        let surfaces = frame.anchors.compactMap { $0 as? ARPlaneAnchor }.filter { $0.alignment == .horizontal }.map { a in
+            let kind: Surface.Kind = switch a.classification {
+            case .floor: .floor
+            case .none: .unknown
+            default: .furniture
+            }
+            return Surface(y: a.transform.columns.3.y, area: a.planeExtent.width * a.planeExtent.height, kind: kind)
+        }
+        return choose(surfaces, eye: frame.camera.transform.columns.3.y).map(Double.init)
+    }
+
+    /// The largest thing ARKit calls a floor. Until there is one, the lowest surface that's too far down to be a table or
+    /// a bed: with the phone held level, those are often seen first.
+    static func choose(_ surfaces: [Surface], eye: Float) -> Float? {
+        surfaces.filter { $0.kind == .floor && $0.y < eye - 0.5 }.max { $0.area < $1.area }?.y
+            ?? surfaces.filter { $0.kind == .unknown && $0.y < eye - 1 }.map(\.y).min()
+    }
+
+    /// A phone in the hand, if ARKit can't find the floor.
     static let guess = 1.3
 }

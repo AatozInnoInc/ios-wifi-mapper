@@ -167,7 +167,7 @@ final class ARSceneRenderer {
         e.position = [Float(p.x), Float(floorY ?? p.y - FloorLevel.guess) + 0.03, Float(p.z)]
         samplesRoot.addChild(e)
         e.addChild(Glow.disc(.halo, 0.9, colors.accent, 0.5))
-        stage.ripple(on: e, radius: 1.3, period: { 0.9 }, color: colors.accent, opacity: 1)
+        stage.ripple(on: e, radius: { 1.3 }, period: { 0.9 }, color: colors.accent, opacity: 1)
         pulse = e
     }
 

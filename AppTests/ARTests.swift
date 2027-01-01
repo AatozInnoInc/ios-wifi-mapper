@@ -132,6 +132,32 @@ final class ARTests: XCTestCase {
         scene.stop()
     }
 
+    func testATableIsNotTheFloor() {
+        typealias S = FloorLevel.Surface
+        // Seen first, with the phone held level at 1.4 m: nothing to stand things on yet.
+        let table = S(y: 0.75, area: 1.2, kind: .furniture), bed = S(y: 0.5, area: 3, kind: .unknown)
+        XCTAssertNil(FloorLevel.choose([table, bed], eye: 1.4))
+        // Not called a floor yet, but too low to be anything else.
+        XCTAssertEqual(FloorLevel.choose([table, bed, S(y: 0.02, area: 0.3, kind: .unknown)], eye: 1.4), 0.02)
+        // A reflection in a shiny floor can look like another one below it.
+        XCTAssertEqual(FloorLevel.choose([S(y: 0, area: 6, kind: .floor), S(y: -0.9, area: 0.2, kind: .floor), bed], eye: 1.4), 0)
+    }
+
+    func testRipplesStopAtAWall() {
+        let eye = SIMD3<Float>(0, 1.4, 0)
+        let open = FindScene.reach(from: eye, hit: nil, floor: 0)
+        XCTAssertEqual(FindScene.reach(from: eye, hit: [3, 0.05, 0, 1], floor: 0), open, "That's the floor")
+        XCTAssertEqual(FindScene.reach(from: eye, hit: [0, 0.6, -2, 1], floor: 0), 2, accuracy: 0.001)
+    }
+
+    func testTheGlowSuitsTheRoomAndTheDistance() {
+        XCTAssertEqual(ARStage.light(in: 1000), 1)
+        XCTAssertLessThan(ARStage.light(in: 200), 0.6)
+        XCTAssertGreaterThan(ARStage.light(in: 0), 0.4, "Still visible in the dark")
+        XCTAssertEqual(FindScene.beaconWidth(at: 4), 1)
+        XCTAssertLessThan(FindScene.beaconWidth(at: 0.4), 0.2)
+    }
+
     func testTheArrowKnowsLeftFromRight() throws {
         let eye = SIMD3<Float>(0, 1.5, 0), ahead = SIMD3<Float>(0, -0.2, -1)
         func turn(_ x: Float, _ z: Float) throws -> Double { try XCTUnwrap(FindScene.direction(to: [x, 0, z], from: eye, looking: ahead)).turn }
