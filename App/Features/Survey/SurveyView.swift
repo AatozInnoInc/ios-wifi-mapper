@@ -6,13 +6,9 @@ import WiFiMapperCore
 
 struct ARViewContainer: UIViewRepresentable {
     let session: SurveySession
+    let colors: ARColors
 
-    func makeUIView(context: Context) -> ARView {
-        let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
-        view.renderOptions.insert(.disableMotionBlur)
-        session.attach(view)
-        return view
-    }
+    func makeUIView(context: Context) -> ARView { session.makeView(colors) }
 
     func updateUIView(_ uiView: ARView, context: Context) {}
 }
@@ -22,13 +18,17 @@ struct SurveyView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AppSettings.self) private var settings
     @Environment(SignalBridge.self) private var bridge
+    /// Asked for directly: `@ThemePalette` gives the plain look here in light mode, and this screen is always dark.
+    @Environment(\.darkTheme) private var theme
     @State var session: SurveySession
     @State private var showMarkMenu = false
     @State private var minimapExpanded = false
 
+    private var accent: Color { theme.palette.accent ?? Color(.accent) }
+
     var body: some View {
         ZStack {
-            ARViewContainer(session: session)
+            ARViewContainer(session: session, colors: ARColors(theme.palette))
                 .ignoresSafeArea()
 
             VStack(spacing: 10) {
@@ -38,7 +38,7 @@ struct SurveyView: View {
                         .font(.footnote)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .cameraPanel(18)
                         .transition(.opacity)
                         .onTapGesture { session.statusMessage = nil }
                 }
@@ -51,13 +51,15 @@ struct SurveyView: View {
             if session.phase == .tracing {
                 Image(systemName: "plus")
                     .font(.system(size: 28, weight: .light))
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(accent)
                     .allowsHitTesting(false)
             }
         }
         // Light text on dark glass, whatever the camera sees.
         .alwaysDark()
         .statusBarHidden()
+        // The test is done, so it's fine to walk on.
+        .sensoryFeedback(.success, trigger: session.lastSample?.id)
         .task { await bridge.watch() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { session.saveWorldMapOnExit() }
@@ -83,7 +85,7 @@ struct SurveyView: View {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .frame(width: 40, height: 40)
-                    .background(.ultraThinMaterial, in: Circle())
+                    .cameraPanel(20)
             }
             .accessibilityLabel("Close")
 
@@ -102,20 +104,21 @@ struct SurveyView: View {
                     .font(.subheadline.monospacedDigit().weight(.semibold))
             }
             if let s = session.lastSample?.speed {
-                HStack(spacing: 10) {
+                // One to a line: side by side they wrap next to the minimap.
+                VStack(alignment: .leading, spacing: 2) {
                     Label(s.downloadMbps.map { Metric.download.format($0) } ?? "–", systemImage: "arrow.down")
                     Label(s.uploadMbps.map { Metric.upload.format($0) } ?? "–", systemImage: "arrow.up")
                     Label(s.latencyMs.map { Metric.latency.format($0) } ?? "–", systemImage: "timer")
                 }
                 .font(.caption2.monospacedDigit())
-                .labelStyle(.titleAndIcon)
+                .lineLimit(1)
             }
             Text("\(session.samples.filter { $0.kind == .point }.count) points" + (session.roomsScanned > 0 ? " · \(session.roomsScanned) rooms" : ""))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
         .padding(10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .cameraPanel(14)
     }
 
     private var minimap: some View {
@@ -128,7 +131,7 @@ struct SurveyView: View {
                                follow: minimapExpanded ? nil : session.cameraPlanPoint)
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.4)))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(accent.opacity(0.6)))
             .onTapGesture { withAnimation(.snappy) { minimapExpanded.toggle() } }
             .accessibilityLabel("Minimap. Tap to \(minimapExpanded ? "shrink" : "expand").")
     }
@@ -145,7 +148,7 @@ struct SurveyView: View {
             ProgressView(value: p.fraction)
         }
         .padding(12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .cameraPanel(14)
     }
 
     @ViewBuilder
@@ -157,7 +160,7 @@ struct SurveyView: View {
                 Text(session.phase == .processing ? "Building the room…" : "Starting…")
             }
             .padding()
-            .background(.ultraThinMaterial, in: Capsule())
+            .cameraPanel(26)
 
         case .relocalizing:
             VStack(spacing: 8) {
@@ -168,7 +171,7 @@ struct SurveyView: View {
                     .foregroundStyle(.secondary)
             }
             .padding()
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .cameraPanel(14)
 
         case .tracing:
             VStack(spacing: 10) {
@@ -187,7 +190,7 @@ struct SurveyView: View {
                 }
             }
             .padding()
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .cameraPanel(16)
 
         case .scanning, .surveying:
             SurveyControls(isScanning: session.phase == .scanning, canScan: SurveySession.supportsLiDARScan,
@@ -249,7 +252,7 @@ struct SurveyControls: View {
                 .disabled(!canTest)
         }
         .padding(12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .cameraPanel(16)
     }
 
     /// One line, with the icon centered on it. Very large text shrinks a little instead of wrapping.

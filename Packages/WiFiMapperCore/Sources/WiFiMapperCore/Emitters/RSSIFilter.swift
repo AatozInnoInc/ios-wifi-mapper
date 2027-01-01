@@ -89,8 +89,9 @@ public struct RSSIFilter: Sendable {
         return .steady
     }
 
-    /// 0 at −95 dBm (barely heard) to 1 at −35 dBm (next to it); nil before the first reading.
-    public var closeness: Double? {
-        value.map { Swift.min(1, Swift.max(0, ($0 + 95) / 60)) }
-    }
+    /// Nil before the first reading.
+    public var closeness: Double? { value.map(Self.closeness) }
+
+    /// 0 at −95 dBm (barely heard) to 1 at −35 dBm (next to it).
+    public static func closeness(of level: Double) -> Double { Swift.min(1, Swift.max(0, (level + 95) / 60)) }
 }

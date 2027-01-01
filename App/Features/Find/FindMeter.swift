@@ -5,6 +5,8 @@ import WiFiMapperCore
 struct FindMeter: View {
     let finder: Finder
     var size = 260.0
+    /// Without the words under the dial, for a screen that shows them beside it.
+    var isBare = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.darkTheme) private var theme
 
@@ -37,10 +39,7 @@ struct FindMeter: View {
                 .opacity(isLost ? 0.4 : 1)
             }
             .frame(width: size, height: size)
-            Label(finder.advice.title, systemImage: finder.advice.icon)
-                .font(.title2.bold())
-                .foregroundStyle(isLost || finder.closeness == nil ? .white.opacity(0.7) : colors.heat(at: closeness))
-                .padding(.top, -size * 0.12)
+            if !isBare { FindAdvice(finder: finder).font(.title2.bold()).padding(.top, -size * 0.12) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(finder.advice.title)
@@ -50,6 +49,18 @@ struct FindMeter: View {
 
     private func arc(_ part: Double) -> some Shape {
         Circle().inset(by: size * 0.05).trim(from: 0, to: sweep * part).rotation(.degrees(start))
+    }
+}
+
+/// "Warmer", "Colder" and so on, in the meter's color.
+struct FindAdvice: View {
+    let finder: Finder
+    @Environment(\.darkTheme) private var theme
+
+    var body: some View {
+        let isQuiet = finder.advice == .lost || finder.closeness == nil
+        Label(finder.advice.title, systemImage: finder.advice.icon)
+            .foregroundStyle(isQuiet ? .white.opacity(0.7) : theme.palette.find.heat(at: finder.closeness ?? 0))
     }
 }
 

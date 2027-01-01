@@ -75,6 +75,11 @@ struct ScreenshotRoot: View {
         case "shortcut": NavigationStack { LiveSignalView() }
         case "themes": NavigationStack { ThemesView() }
         case "scan": ScanControlsPicture()
+        case "arFind": ARFindPicture()
+        case "arSurvey":
+            if let survey = floor.sortedSurveys.last {
+                SurveyView(session: SurveySession(floor: floor, survey: survey, context: context, ghost: [2.85, 1.7]))
+            }
         #endif
         case "insights": NavigationStack { InsightsView(floor: floor, survey: floor.sortedSurveys.last) }
         case "compare": NavigationStack { CompareView(floor: floor) }
@@ -92,6 +97,11 @@ struct ScreenshotRoot: View {
 }
 
 #if os(iOS)
+/// Following a device through the camera, in `PictureRoom`.
+private struct ARFindPicture: View {
+    var body: some View { FollowInAR(SampleData.sightings[0].emitter) }
+}
+
 /// The scan screen's buttons on a plain wall, because a simulator has no camera: while testing, then while scanning.
 private struct ScanControlsPicture: View {
     @State private var metric = Metric.rssi

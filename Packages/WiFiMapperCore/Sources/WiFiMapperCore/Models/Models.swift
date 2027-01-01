@@ -189,6 +189,22 @@ public struct AccessPoint: Codable, Hashable, Identifiable, Sendable {
 }
 
 /// Something that can be mapped on the floor plan.
+/// One test point's result for one metric, ready to show.
+public enum MetricReading: Hashable, Sendable {
+    /// `level` is its place on the color scale, 0 (worst) to 1 (best).
+    case value(String, level: Double)
+    case estimate(bars: Int)
+    case missing
+
+    public var level: Double? {
+        switch self {
+        case .value(_, let level): level
+        case .estimate(let bars): Double(bars) / 4
+        case .missing: nil
+        }
+    }
+}
+
 public enum Metric: String, Codable, CaseIterable, Identifiable, Sendable {
     case rssi, snr, noise, txRate, download, upload, latency, jitter, bufferbloat, gatewayLatency
 
@@ -270,6 +286,14 @@ public enum Metric: String, Codable, CaseIterable, Identifiable, Sendable {
         case .bufferbloat: s.speed?.bufferbloatMs
         case .gatewayLatency: s.speed?.gatewayLatencyMs
         }
+    }
+
+    /// What to show for one test point.
+    public func reading(of s: SurveySample) -> MetricReading {
+        if let v = value(of: s) { return .value(format(v), level: normalized(v)) }
+        // An estimate stands in for signal strength only, and never as a number of dBm.
+        if self == .rssi, let bars = s.signal?.estimatedBars { return .estimate(bars: bars) }
+        return .missing
     }
 
     public func format(_ v: Double) -> String {

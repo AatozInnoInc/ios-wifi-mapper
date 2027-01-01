@@ -108,3 +108,21 @@ import Testing
         #expect(a["a"] != a["b"])
     }
 }
+
+@Suite struct MetricReadingTests {
+    private let estimated = SurveySample(position: [0, 1, 0], signal: SignalReading(source: .estimated, estimatedBars: 3),
+                                         speed: SpeedTestResult(profile: .quick, downloadMbps: 412, timestamp: Date()))
+
+    @Test func measuredValuesComeWithTheirPlaceOnTheScale() {
+        let s = SurveySample(position: [0, 1, 0], signal: SignalReading(source: .measured, rssi: -45))
+        #expect(Metric.rssi.reading(of: s) == .value("-45 dBm", level: 1))
+        #expect(Metric.download.reading(of: estimated) == .value("412 Mbps", level: Metric.download.normalized(412)))
+    }
+
+    @Test func anEstimateIsNeverANumberOfDBm() {
+        #expect(Metric.rssi.reading(of: estimated) == .estimate(bars: 3))
+        #expect(Metric.rssi.reading(of: estimated).level == 0.75)
+        // Nor does it stand in for anything else.
+        for metric in [Metric.snr, .noise, .txRate, .upload] { #expect(metric.reading(of: estimated) == .missing) }
+    }
+}

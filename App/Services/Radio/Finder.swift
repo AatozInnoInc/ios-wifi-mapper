@@ -12,8 +12,10 @@ final class Finder {
     private(set) var advice = FindGuide.Advice.listening
     private(set) var problem: String?
     private(set) var estimate: FindEstimate?
-    /// Where readings were taken.
-    private(set) var spots: [PlanPoint] = []
+    /// Where readings were taken, and how strong they were (dBm).
+    private(set) var samples: [(point: PlanPoint, rssi: Double)] = []
+    var spots: [PlanPoint] { samples.map(\.point) }
+    var cellSize: Double { session.cellSize }
     var sound = true
 
     @ObservationIgnored private var session: FindSession
@@ -102,7 +104,7 @@ final class Finder {
     func use(_ plan: FloorPlan) {
         self.plan = plan
         session.forgetPositions()
-        spots = []
+        samples = []
         estimate = nil
         needsEstimate = false
     }
@@ -117,7 +119,7 @@ final class Finder {
         guard session.record(o) != nil else { return }
         lastHeard = max(lastHeard, o.timestamp)
         if o.position != nil {
-            spots = session.samples.map(\.point)
+            samples = session.samples
             needsEstimate = true
         }
     }
@@ -141,7 +143,7 @@ final class Finder {
         let session = session, plan = plan
         let found = await Task.detached(priority: .userInitiated) { session.estimate(plan: plan) }.value
         // Positions may have started over meanwhile.
-        if !spots.isEmpty { estimate = found }
+        if !samples.isEmpty { estimate = found }
     }
 
     private static let switched = "Your device has switched to another access point. Walk back until it reconnects, or go back and follow the new one."
