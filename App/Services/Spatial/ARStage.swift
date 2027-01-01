@@ -104,8 +104,9 @@ final class ARStage {
 
     /// Rings that spread over the floor from `parent`, out to `radius` metres, one every `period` seconds.
     func ripple(on parent: Entity, radius: Float, period: @escaping () -> Float, count: Int = 2, color: UIColor, opacity: Float = 0.8) {
+        let isStill = isStill
         for i in 0..<count {
-            let ring = Glow.disc(.ring, 1, color, 0)
+            let ring = Glow.disc(.wave, 1, color, 0)
             parent.addChild(ring)
             // Its own clock, so that a change of pace doesn't make it jump.
             var phase = Float(i) / Float(count), last: Float?
@@ -114,9 +115,10 @@ final class ARStage {
                 last = age
                 let t = phase - phase.rounded(.down)
                 // In a still picture the rings stand a third and two thirds of the way out.
-                let reach = self.isStill ? Float(i + 1) / Float(count + 1) : 1 - (1 - t) * (1 - t)
-                ring?.scale = .init(repeating: max(0.01, reach * radius * 2 / 0.84))
-                ring?.setGlow(opacity * (1 - reach) * min(1, reach * 6))
+                let reach = isStill ? Float(i + 1) / Float(count + 1) : 1 - (1 - t) * (1 - t)
+                ring?.scale = .init(repeating: max(0.01, reach * radius * 2 / 0.9))
+                // Strong most of the way: only what's a few steps ahead is in view.
+                ring?.setGlow(opacity * (1 - simd_smoothstep(0.55, 1, reach)) * min(1, reach * 6))
             }
         }
     }

@@ -151,7 +151,11 @@ final class ARSceneRenderer {
             .filter { $0.distance < Self.labelReach && simd_dot($0.pin.top - stage.eye, stage.gaze) > 0.5 * $0.distance }
             .sorted { $0.distance < $1.distance }.prefix(Self.labelCount)
         let labelled = Set(near.map { ObjectIdentifier($0.pin) })
-        for pin in pins.values { pin.setLabelled(labelled.contains(ObjectIdentifier(pin))) }
+        // Drawing a label takes a moment, so a turn of the phone that brings up a dozen spreads them out.
+        var drawn = 0
+        for pin in pins.values where drawn < 3 {
+            if pin.setLabelled(labelled.contains(ObjectIdentifier(pin))) { drawn += 1 }
+        }
     }
 
     /// Rings on the floor where a test is being taken. Nil when it's done.
@@ -230,6 +234,7 @@ final class ARSceneRenderer {
         let back = Glow.panel(.halo, 0.62, 0.62, colors.card, 0.75 * strength)
         back.position = [0, 0.14, -0.01]
         sign.addChild(back)
+        let isStill = stage.isStill
         for (i, (shape, color)) in [(Glow.Shape.arcSmall, colors.cool), (.arcMiddle, colors.hot), (.arcLarge, colors.warm)].enumerated() {
             let arc = Glow.panel(shape, 0.34, 0.34, color, strength)
             arc.position = [0, 0.14, 0.004 * Float(i + 1)]
@@ -237,7 +242,7 @@ final class ARSceneRenderer {
             stage.animate(arc, rest: 0) { [weak arc] t in
                 // Each lights up a beat after the one inside it, then they dim together.
                 let beat = (t / 1.8 - Float(i) * 0.14).truncatingRemainder(dividingBy: 1)
-                arc?.setGlow(strength * (self.stage.isStill ? 1 : 0.45 + 0.55 * max(0, cos((beat < 0 ? beat + 1 : beat) * 2 * .pi))))
+                arc?.setGlow(strength * (isStill ? 1 : 0.45 + 0.55 * max(0, cos((beat < 0 ? beat + 1 : beat) * 2 * .pi))))
             }
         }
         if let label = ARLabel(content: .text(name), colors: colors).entity(height: 0.075) {
@@ -405,10 +410,14 @@ final class TestPin {
         if isLabelled { addLabel() }
     }
 
-    func setLabelled(_ on: Bool) {
-        guard on != isLabelled else { return }
+    /// True if that took drawing a label.
+    func setLabelled(_ on: Bool) -> Bool {
+        guard on != isLabelled else { return false }
         isLabelled = on
-        if !on { label?.isEnabled = false } else if let label { label.isEnabled = true } else { addLabel() }
+        label?.isEnabled = on
+        guard on, label == nil else { return false }
+        addLabel()
+        return true
     }
 
     private func addLabel() {

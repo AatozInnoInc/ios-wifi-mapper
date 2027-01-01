@@ -169,11 +169,13 @@ private struct ProminentButtonStyle: PrimitiveButtonStyle {
     private struct Styled: View {
         let configuration: Configuration
         @ThemePalette private var palette
+        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             // The accent color is light in dark mode, so rows can be read; white on it can't.
             let button = Button(configuration).buttonStyle(.borderedProminent).tint(palette.button)
-            if let text = palette.buttonText { button.foregroundStyle(text) } else { button }
+            // A theme's text color is for its bright button, and can't be read on the gray of one that's off.
+            if let text = palette.buttonText, isEnabled { button.foregroundStyle(text) } else { button }
         }
     }
 }

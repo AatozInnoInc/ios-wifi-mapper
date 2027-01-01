@@ -52,7 +52,7 @@ final class FindScene {
             listener?.position = [stage.eye.x, self.floorLevel + 0.02, stage.eye.z]
         }
         // Wide enough to reach the floor the camera sees, a few steps ahead.
-        stage.ripple(on: listener, radius: 3.2, period: { [weak self] in self?.pace ?? 2.4 }, count: 3, color: colors.cool, opacity: 0.75)
+        stage.ripple(on: listener, radius: 4.5, period: { [weak self] in self?.pace ?? 2.4 }, count: 3, color: colors.cool, opacity: 0.9)
         self.listener = listener
         return stage.view
     }

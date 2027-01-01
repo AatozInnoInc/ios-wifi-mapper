@@ -247,12 +247,24 @@ struct SurveyControls: View {
             }
             .buttonStyle(.bordered)
             .tint(.white) // A theme's color can't be counted on over whatever the camera sees.
-            Button(action: test) { wide(isMeasuring ? "Testing…" : "Test Here", "wifi").font(.headline).padding(.vertical, 6) }
+            Button(action: test) { wide("Test Here", "wifi").font(.headline).padding(.vertical, 6) }
                 .prominent()
                 .disabled(!canTest)
+                .opacity(isMeasuring ? 0 : 1)
+                .overlay { if isMeasuring { testing } }
         }
         .padding(12)
         .cameraPanel(16)
+    }
+
+    /// In place of the button, whose look when it's off can hardly be read.
+    private var testing: some View {
+        HStack(spacing: 8) {
+            ProgressView().tint(.white)
+            Text("Testing…").font(.headline)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background((palette.accent ?? Color(.accent)).opacity(0.28), in: Capsule())
     }
 
     /// One line, with the icon centered on it. Very large text shrinks a little instead of wrapping.

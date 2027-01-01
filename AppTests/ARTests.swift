@@ -94,7 +94,43 @@ final class ARTests: XCTestCase {
         XCTAssertEqual(TestPin.drop(0.7), 0)
     }
 
+    func testAClosedScreenLeavesNothingBehind() {
+        weak var stage: ARStage?
+        weak var renderer: ARSceneRenderer?
+        autoreleasepool {
+            let s = ARStage(view: ARView(frame: CGRect(x: 0, y: 0, width: 200, height: 400), cameraMode: .nonAR, automaticallyConfigureSession: false), isStill: false)
+            let r = ARSceneRenderer(stage: s, colors: ARColors(.spaceCow))
+            r.showSamples([sample(at: 0, rssi: -50)], metric: .rssi, floorY: 0, landing: true)
+            r.showAccessPoints([AccessPoint(name: "Router", kind: .router, position: [0, 1, 0])], ghost: [1, 1], floorY: 0)
+            r.showMeasuring(at: [0, 1, 0], floorY: 0)
+            (stage, renderer) = (s, r)
+            s.stop()
+        }
+        XCTAssertNil(stage)
+        XCTAssertNil(renderer)
+    }
+
     // MARK: Finding
+
+    /// As far as a simulator goes: the view for a real camera, which never gets a picture here.
+    func testTheCameraScreenTakesResultsBeforeTrackingStarts() throws {
+        let scene = FindScene()
+        scene.show(closeness: 0.4) // Nothing to draw on yet.
+        scene.show(nil as FindEstimate?)
+        let view = scene.start(ARColors(.spaceCow))
+        XCTAssertNil(scene.position)
+        scene.show(Trail.spots([([1, 2], -60), ([3, 2], -50)], cellSize: 0.5))
+        scene.show(closeness: 0.7)
+        let emitter = SampleData.sightings[0].emitter
+        var hunt = FindSession(target: FindTarget(address: emitter.address, name: emitter.name), emitterID: emitter.id)
+        for o in SampleData.walk(to: emitter) { hunt.record(o) }
+        scene.show(try XCTUnwrap(hunt.estimate()))
+        scene.show(try XCTUnwrap(hunt.estimate(plan: SampleData.plan)))
+        XCTAssertEqual(view.scene.anchors.count, 1)
+        scene.show(nil as FindEstimate?)
+        XCTAssertNil(scene.direction)
+        scene.stop()
+    }
 
     func testTheArrowKnowsLeftFromRight() throws {
         let eye = SIMD3<Float>(0, 1.5, 0), ahead = SIMD3<Float>(0, -0.2, -1)

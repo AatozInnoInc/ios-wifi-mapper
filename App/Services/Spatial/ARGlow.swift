@@ -59,19 +59,27 @@ extension UIColor {
 @MainActor
 enum Glow {
     enum Shape: CaseIterable {
-        case halo, ring, beam, line, star, arcSmall, arcMiddle, arcLarge, fade
+        case halo, ring, wave, beam, line, star, arcSmall, arcMiddle, arcLarge, fade
     }
 
     // MARK: Pieces
 
+    // One square each, stretched to size: making a shape for every pin of a long survey took a second.
+    private static let standing = MeshResource.generatePlane(width: 1, height: 1)
+    private static let lying = MeshResource.generatePlane(width: 1, depth: 1)
+
     /// Upright, facing +Z.
     static func panel(_ shape: Shape, _ width: Float, _ height: Float, _ color: UIColor, _ opacity: Float = 1) -> ModelEntity {
-        ModelEntity(mesh: .generatePlane(width: width, height: height), materials: [material(shape, color, opacity)])
+        let e = ModelEntity(mesh: standing, materials: [material(shape, color, opacity)])
+        e.scale = [width, height, 1]
+        return e
     }
 
     /// Flat on the floor, facing up.
     static func disc(_ shape: Shape, _ diameter: Float, _ color: UIColor, _ opacity: Float = 1) -> ModelEntity {
-        ModelEntity(mesh: .generatePlane(width: diameter, depth: diameter), materials: [material(shape, color, opacity)])
+        let e = ModelEntity(mesh: lying, materials: [material(shape, color, opacity)])
+        e.scale = [diameter, 1, diameter]
+        return e
     }
 
     /// Neon tubes: a wide glow with a bright, thin middle. They're flat, and face along `normal`.
@@ -105,8 +113,25 @@ enum Glow {
 
     // MARK: Materials
 
+    private struct Recipe: Hashable {
+        /// Nil is solid.
+        var shape: Shape?
+        var color: UIColor
+        var opacity: Float
+    }
+
+    /// Kept, because making one takes milliseconds and a long survey needs a thousand, of a few dozen kinds.
+    private static var materials: [Recipe: UnlitMaterial] = [:]
+
+    private static func kept(_ recipe: Recipe, make: () -> UnlitMaterial) -> UnlitMaterial {
+        if let m = materials[recipe] { return m }
+        let m = make()
+        materials[recipe] = m
+        return m
+    }
+
     static func material(_ shape: Shape, _ color: UIColor, _ opacity: Float) -> UnlitMaterial {
-        seeThrough(plain(color), opacity, mask(shape))
+        kept(Recipe(shape: shape, color: color, opacity: opacity)) { seeThrough(plain(color), opacity, mask(shape)) }
     }
 
     private static func seeThrough(_ material: UnlitMaterial, _ opacity: Float, _ mask: TextureResource?) -> UnlitMaterial {
@@ -118,11 +143,16 @@ enum Glow {
     }
 
     /// Without RealityKit's film-like adjustment, where it can be turned off, so a theme's colors stay its own.
+    private static let blank: UnlitMaterial = {
+        if #available(iOS 18.0, *) { UnlitMaterial(applyPostProcessToneMap: false) } else { UnlitMaterial() }
+    }()
+
     static func plain(_ color: UIColor = .white) -> UnlitMaterial {
-        var m: UnlitMaterial
-        if #available(iOS 18.0, *) { m = UnlitMaterial(applyPostProcessToneMap: false) } else { m = UnlitMaterial() }
-        m.color = .init(tint: color)
-        return m
+        kept(Recipe(shape: nil, color: color, opacity: 1)) {
+            var m = blank
+            m.color = .init(tint: color)
+            return m
+        }
     }
 
     /// A picture with see-through parts, such as a label or a heatmap.
@@ -200,7 +230,7 @@ enum Glow {
     }
 
     static func maskImage(_ shape: Shape) -> CGImage? {
-        let size = 256
+        let size = shape == .wave ? 512 : 256
         var values: [UInt8] = []
         values.reserveCapacity(size * size)
         for y in 0..<size {
@@ -223,6 +253,9 @@ enum Glow {
             return bell(r, 0.42) * edge(r, 0.6)
         case .ring:
             return (bell(r - 0.84, 0.035) + bell(r - 0.84, 0.1) * 0.45) * edge(r, 0.9)
+        case .wave:
+            // Thinner, because it's drawn much larger.
+            return (bell(r - 0.9, 0.009) + bell(r - 0.9, 0.035) * 0.45) * edge(r, 0.95)
         case .line:
             return bell(v, 0.45) * edge(v, 0.5)
         case .beam:

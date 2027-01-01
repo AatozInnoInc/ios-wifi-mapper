@@ -107,6 +107,11 @@ final class SurveySession: NSObject {
     /// Makes the camera's view and starts.
     func makeView(_ colors: ARColors) -> ARView {
         let view = ARStage.makeView()
+        #if DEBUG
+        if !ScreenshotMode.isOn { view.session = arSession }
+        #else
+        view.session = arSession
+        #endif
         let stage = ARStage(view: view)
         arView = view
         self.stage = stage
@@ -118,7 +123,6 @@ final class SurveySession: NSObject {
             return view
         }
         #endif
-        view.session = arSession
         arSession.delegate = self
         start()
         startPolling()
