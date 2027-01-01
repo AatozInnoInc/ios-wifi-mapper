@@ -30,7 +30,7 @@ final class AppSettings {
     var weakDBm: Int { didSet { defaults.set(weakDBm, forKey: "weakDBm") } }
     /// Seconds between automatic samples in walk mode.
     var walkInterval: Double { didSet { defaults.set(walkInterval, forKey: "walkInterval") } }
-    var darkTheme: DarkTheme { didSet { defaults.set(darkTheme.rawValue, forKey: "darkTheme") } }
+    var darkTheme: DarkTheme { didSet { defaults.set(darkTheme.id, forKey: "darkTheme") } }
     var heatmapCellSize: Double { didSet { defaults.set(heatmapCellSize, forKey: "heatmapCellSize") } }
 
     var grade: SignalGrade {
@@ -52,7 +52,7 @@ final class AppSettings {
         fairDBm = d.object(forKey: "fairDBm") as? Int ?? g.fair
         weakDBm = d.object(forKey: "weakDBm") as? Int ?? g.weak
         walkInterval = d.object(forKey: "walkInterval") as? Double ?? 2
-        darkTheme = DarkTheme(rawValue: d.string(forKey: "darkTheme") ?? "") ?? .standard
+        darkTheme = .withID(d.string(forKey: "darkTheme"))
         heatmapCellSize = d.object(forKey: "heatmapCellSize") as? Double ?? 0.25
     }
 

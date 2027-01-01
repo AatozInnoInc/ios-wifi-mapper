@@ -21,13 +21,19 @@ struct SettingsView: View {
                 #endif
 
                 Section {
+                    #if os(macOS)
                     Picker("Dark theme", selection: $settings.darkTheme) {
-                        ForEach(DarkTheme.allCases) { ThemeLabel(theme: $0).tag($0) }
+                        ForEach(DarkTheme.Group.allCases, id: \.self) { group in
+                            Section(group.rawValue) {
+                                ForEach(DarkTheme.all.filter { $0.group == group }) { Text($0.name).tag($0) }
+                            }
+                        }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } header: {
-                    Text("Dark theme")
+                    #else
+                    NavigationLink { ThemesView() } label: {
+                        LabeledContent("Dark theme", value: settings.darkTheme.name)
+                    }
+                    #endif
                 } footer: {
                     Text("Shows when this device is in dark mode.")
                 }
@@ -87,6 +93,36 @@ struct SettingsView: View {
     }
 }
 
+#if os(iOS)
+/// Every dark theme, with its colors.
+struct ThemesView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        PageList {
+            ForEach(DarkTheme.Group.allCases, id: \.self) { group in
+                Section(group.rawValue) {
+                    ForEach(DarkTheme.all.filter { $0.group == group }) { theme in
+                        let isChosen = theme == settings.darkTheme
+                        Button { settings.darkTheme = theme } label: {
+                            HStack {
+                                ThemeLabel(theme: theme)
+                                Spacer()
+                                if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .navigationTitle("Dark Theme")
+        .inlineTitle()
+    }
+}
+
 /// A theme's name beside its main colors.
 private struct ThemeLabel: View {
     let theme: DarkTheme
@@ -99,15 +135,19 @@ private struct ThemeLabel: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(theme.name)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(theme.name)
+                Text(theme.note).font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
     private var colors: [Color] {
         let p = theme.palette
-        return [p.page ?? .black, p.accent ?? Color(.accent), p.plan.background, p.find.cool, p.find.mild]
+        return [p.page ?? .black, p.accent ?? Color(.accent), p.plan.room, p.find.cool, p.find.mild]
     }
 }
+#endif
 
 struct OnboardingView: View {
     @Environment(AppSettings.self) private var settings

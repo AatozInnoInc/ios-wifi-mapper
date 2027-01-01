@@ -1,31 +1,44 @@
 import SwiftUI
 
-/// A look for dark mode, chosen in Settings. To add one, add a case, its name and its colors; `ThemeTests` checks that
+/// A look for dark mode, chosen in Settings. Most are in ThemePresets.swift; add one there and `ThemeTests` checks that
 /// its text can be read. Light mode always has the plain look.
-enum DarkTheme: String, CaseIterable, Identifiable {
-    case standard, spaceCow
-
-    var id: String { rawValue }
-
-    var name: String {
-        switch self {
-        case .standard: "Standard"
-        case .spaceCow: "Space Cow"
-        }
+struct DarkTheme: Identifiable, Hashable {
+    enum Group: String, CaseIterable {
+        case glowfield = "Glowfield", classics = "Editor classics", halo = "Halo palettes", darkness = "Darkness studies",
+             structural = "Structural"
     }
 
-    var palette: Palette {
-        switch self {
-        case .standard: .standard
-        case .spaceCow: .spaceCow
-        }
+    /// Saved in settings.
+    let id: String
+    let name: String
+    let group: Group
+    let note: String
+    let palette: Palette
+
+    init(_ id: String, _ name: String, _ group: Group, _ note: String, palette: Palette) {
+        (self.id, self.name, self.group, self.note, self.palette) = (id, name, group, note, palette)
     }
+
+    init(_ id: String, _ name: String, _ group: Group, _ note: String, _ colors: ThemeColors) {
+        self.init(id, name, group, note, palette: colors.palette)
+    }
+
+    static let standard = DarkTheme("standard", "Standard", .glowfield, "Black and blue", palette: .standard)
+    static let spaceCow = DarkTheme("spaceCow", "Space Cow", .glowfield, "Orange on night blue, from the app icon", palette: .spaceCow)
+    static let all = [standard, spaceCow] + presets
+
+    /// The standard one if there's none by that id.
+    static func withID(_ id: String?) -> DarkTheme { all.first { $0.id == id } ?? .standard }
+
+    static func == (a: DarkTheme, b: DarkTheme) -> Bool { a.id == b.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 /// The colors of one look. Signal colors aren't here: a heatmap means the same thing in every theme.
 struct Palette {
-    /// Behind lists, and behind their rows. Nil leaves both to the system.
+    /// Behind lists, fading to `pageBottom` if there is one, and behind their rows. Nil leaves both to the system.
     var page: Color?
+    var pageBottom: Color?
     var row: Color?
     /// Text and icons that can be tapped. Nil is the app's own blue.
     var accent: Color?
@@ -132,7 +145,11 @@ private struct ThemedPage: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(palette.page == nil ? .automatic : .hidden)
-            .background { if let page = palette.page { page.ignoresSafeArea() } }
+            .background {
+                if let page = palette.page {
+                    LinearGradient(colors: [page, palette.pageBottom ?? page], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                }
+            }
     }
 }
 

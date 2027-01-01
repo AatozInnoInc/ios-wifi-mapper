@@ -9,7 +9,7 @@ shift
 screens=("$@")
 if [ ${#screens[@]} -eq 0 ]; then
   screens=(projects project floor survey signal devices bluetooth wifi target find settings insights compare export welcome
-           settings-spaceCow floor-spaceCow devices-spaceCow)
+           settings-spaceCow find-spaceCow insights-jade) # In the dark, a picture can't show the sidebar's glass.
 fi
 
 work=$(mktemp -d)

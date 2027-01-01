@@ -73,6 +73,7 @@ struct ScreenshotRoot: View {
         #else
         case "settings": RootView(tab: .settings)
         case "shortcut": NavigationStack { LiveSignalView() }
+        case "themes": NavigationStack { ThemesView() }
         case "scan": ScanControlsPicture()
         #endif
         case "insights": NavigationStack { InsightsView(floor: floor, survey: floor.sortedSurveys.last) }
