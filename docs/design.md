@@ -164,7 +164,7 @@ Added after v1. The platform limits are in `architecture.md`, ADR-6.
 
 - **Platforms:** iPhone, iPad and a native Mac app (macOS 14+) under one App Store listing. AR survey and room scanning stay on iPhone and iPad. The Mac measures real dBm itself, so it can survey a floor by tapping a plan, without the Shortcut.
 - **Pick a target:** by address, by name, or from the Devices tab. Candidates are ranked, each with its reasons.
-- **Follow it:** a warmer/colder meter with clicks and haptics. On iPhone, the likely spot appears as a pin in AR with an uncertainty ring. Without AR, tap where you are on a plan.
+- **Follow it:** a warmer/colder meter with clicks and haptics. On iPhone, the likely spot appears as a beacon in AR with an uncertainty ring. Without AR, tap where you are on a plan.
 - **Network devices:** alerts when one goes offline or comes back, for unplugging things one at a time, and a "located" mark.
 - **Look:** new screens use a synthwave theme. Restyling the existing ones is separate work.
 - **Later:** a Linux command-line tool, a plug-in radio receiver, and Vision Pro.
