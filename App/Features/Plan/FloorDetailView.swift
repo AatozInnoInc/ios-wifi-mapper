@@ -80,10 +80,8 @@ struct FloorDetailView: View {
     @State private var activeSession: SurveySession?
     @State private var showStartOptions = false
     @State private var photoItem: PhotosPickerItem?
-    @State private var showPhotoPicker = false
-    #else
-    @State private var choosingImage = false
     #endif
+    @State private var choosingImage = false
     @State private var manualSurvey: SurveyRecord?
     @State private var calibration: IdentifiedImage?
     @State private var backgroundImage: PlatformImage?
@@ -232,10 +230,10 @@ struct FloorDetailView: View {
                 Button("Scan with LiDAR (recommended)") { launchAR(startMode: .auto, newSurvey: false) }
             }
             Button("Trace the outline in AR") { launchAR(startMode: .trace, newSurvey: false) }
-            Button("Import a floor plan image") { showPhotoPicker = true }
+            Button("Import a floor plan image") { choosingImage = true }
             Button("Survey in AR without a plan") { launchAR(startMode: .free, newSurvey: false) }
         }
-        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .images)
+        .photosPicker(isPresented: $choosingImage, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
@@ -272,20 +270,12 @@ struct FloorDetailView: View {
     }
 
     private var noPlanText: String {
-        #if os(macOS)
-        "This floor has no plan yet. Start a survey to import a floor plan image. To survey a building scanned on your iPhone or iPad, import its project backup from the Projects page."
-        #else
-        "This floor has no plan yet. Start a survey to scan it with LiDAR, trace its outline in AR, or import a floor plan image."
-        #endif
+        Platform.hasAR
+            ? "This floor has no plan yet. Start a survey to scan it with LiDAR, trace its outline in AR, or import a floor plan image."
+            : "This floor has no plan yet. Start a survey to import a floor plan image. To survey a building scanned on your iPhone or iPad, import its project backup from the Projects page."
     }
 
-    private var surveyIcon: String {
-        #if os(macOS)
-        "mappin.and.ellipse"
-        #else
-        "arkit"
-        #endif
-    }
+    private var surveyIcon: String { Platform.hasAR ? "arkit" : "mappin.and.ellipse" }
 
     // MARK: Map
 
@@ -347,26 +337,25 @@ struct FloorDetailView: View {
 
     // MARK: Surveys
 
-    #if os(macOS)
     private func startSurvey(new: Bool) {
+        #if os(iOS)
+        if Platform.hasAR, floor.planKind != .image {
+            if floor.planKind == .none && !floor.hasWorldMap {
+                showStartOptions = true
+            } else {
+                launchAR(startMode: .auto, newSurvey: new)
+            }
+            return
+        }
+        #endif
         if floor.planKind == .none {
             choosingImage = true
         } else {
             manualSurvey = new || survey == nil ? makeSurvey() : survey!
         }
     }
-    #else
-    private func startSurvey(new: Bool) {
-        if floor.planKind == .image {
-            let s = new || survey == nil ? makeSurvey() : survey!
-            manualSurvey = s
-        } else if floor.planKind == .none && !floor.hasWorldMap {
-            showStartOptions = true
-        } else {
-            launchAR(startMode: .auto, newSurvey: new)
-        }
-    }
 
+    #if os(iOS)
     private func launchAR(startMode: SurveySession.StartMode, newSurvey: Bool) {
         let s = newSurvey || survey == nil ? makeSurvey() : survey!
         activeSession = SurveySession(floor: floor, survey: s, context: context, startMode: startMode)

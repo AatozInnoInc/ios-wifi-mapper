@@ -31,7 +31,7 @@ struct InsightsView: View {
                             .onTapGesture { withAnimation { selected = selected == rec.id ? nil : rec.id } }
                             #if os(iOS)
                             .swipeActions {
-                                if let p = rec.suggestedPosition, floor.hasWorldMap {
+                                if let p = rec.suggestedPosition, canShowInAR {
                                     Button("Show in AR", systemImage: "arkit") { showInAR(p) }.tint(.green)
                                 }
                             }
@@ -50,7 +50,7 @@ struct InsightsView: View {
                     }
                     .disabled(floor.plan.isEmpty)
                     #if os(iOS)
-                    if let p = (selectedRec?.suggestedPosition ?? result.bestSingle?.position), floor.hasWorldMap {
+                    if let p = (selectedRec?.suggestedPosition ?? result.bestSingle?.position), canShowInAR {
                         Button("Show suggested spot in AR", systemImage: "arkit") { showInAR(p) }
                     }
                     #endif
@@ -121,6 +121,8 @@ struct InsightsView: View {
     }
 
     #if os(iOS)
+    private var canShowInAR: Bool { Platform.hasAR && floor.hasWorldMap }
+
     private func showInAR(_ p: PlanPoint) {
         guard let survey else { return }
         arSession = SurveySession(floor: floor, survey: survey, context: context, ghost: p)
