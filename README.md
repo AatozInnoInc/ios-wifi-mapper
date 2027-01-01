@@ -8,7 +8,7 @@ A native app for iPhone, iPad and Mac that maps a building's Wi-Fi and helps you
   - download, upload and latency;
   - jitter, latency under load, and the router's response time.
 - Review the results:
-  - heatmaps on the plan, in the 3D model, and laid on the floor in AR;
+  - heatmaps on the plan, in the 3D model, and laid on the floor in AR, where each test leaves a pin with its result;
   - room-by-room grades;
   - recommendations, including where to move the router or add a mesh node.
 

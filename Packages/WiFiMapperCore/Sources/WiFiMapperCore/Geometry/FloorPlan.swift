@@ -202,6 +202,32 @@ public struct FloorPlan: Codable, Hashable, Sendable {
         return []
     }
 
+    /// Lines every `spacing` metres both ways, kept to the floor, for drawing a grid on it. Empty without a plan.
+    public func gridLines(spacing: Double = 1) -> [Segment] {
+        guard let b = bounds, spacing > 0 else { return [] }
+        let polygons = floorPolygons
+        let step = 0.05
+        /// The stretches of one line that are on the floor.
+        func stretches(from start: PlanPoint, along direction: PlanPoint, length: Double) -> [Segment] {
+            var out: [Segment] = [], begin: Double?
+            for i in 0...Int((length / step).rounded(.up)) + 1 {
+                let t = Double(i) * step
+                let inside = t <= length && polygons.contains { $0.contains(start + direction * t) }
+                if inside, begin == nil { begin = t }
+                if !inside, let from = begin {
+                    if t - step - from > step { out.append(Segment(start + direction * from, start + direction * (t - step))) }
+                    begin = nil
+                }
+            }
+            return out
+        }
+        func marks(_ low: Double, _ high: Double) -> [Double] {
+            stride(from: (low / spacing).rounded(.up) * spacing, through: high, by: spacing).map { $0 }
+        }
+        return marks(b.min.x, b.max.x).flatMap { stretches(from: PlanPoint($0, b.min.y), along: PlanPoint(0, 1), length: b.height) }
+            + marks(b.min.y, b.max.y).flatMap { stretches(from: PlanPoint(b.min.x, $0), along: PlanPoint(1, 0), length: b.width) }
+    }
+
     public func room(containing p: PlanPoint) -> Room? {
         rooms.first { $0.polygon.contains(p) }
     }

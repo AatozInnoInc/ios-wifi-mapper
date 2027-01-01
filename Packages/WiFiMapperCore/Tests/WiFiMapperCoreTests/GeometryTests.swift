@@ -89,6 +89,41 @@ import Testing
     }
 }
 
+@Suite struct FloorGridTests {
+    private func plan(_ rooms: [PlanPoint]...) -> FloorPlan {
+        FloorPlan(rooms: rooms.map { Room(name: "Room", polygon: Polygon($0)) })
+    }
+
+    @Test func linesAreAMetreApart() {
+        let lines = plan([[0.5, 0.5], [3.5, 0.5], [3.5, 2.5], [0.5, 2.5]]).gridLines()
+        let across = lines.filter { abs($0.a.y - $0.b.y) < 1e-9 }, down = lines.filter { abs($0.a.x - $0.b.x) < 1e-9 }
+        #expect(down.map(\.a.x) == [1, 2, 3])
+        #expect(across.map(\.a.y) == [1, 2])
+        #expect(across.allSatisfy { abs($0.length - 3) < 0.11 })
+    }
+
+    @Test func linesStopWhereTheFloorDoes() {
+        // An L: the line at y = 3 only runs along its foot, and the one at x = 3 only up to the notch.
+        let lines = plan([[0, 0], [2, 0], [2, 2.5], [5, 2.5], [5, 4], [0, 4]]).gridLines()
+        for l in lines {
+            for t in [0.02, 0.5, 0.98] { #expect(!(l.a + (l.b - l.a) * t).isInNotch) }
+        }
+        #expect(lines.contains { abs($0.a.y - 1) < 1e-9 && $0.length < 2.1 })
+        #expect(lines.contains { abs($0.a.y - 3) < 1e-9 && $0.length > 4.8 })
+    }
+
+    @Test func separateRoomsGetSeparateLines() {
+        let lines = plan([[0, 0], [2, 0], [2, 1.5], [0, 1.5]], [[4, 0], [6, 0], [6, 1.5], [4, 1.5]]).gridLines()
+        #expect(lines.filter { abs($0.a.y - 1) < 1e-9 && abs($0.b.y - 1) < 1e-9 }.count == 2)
+    }
+
+    @Test func nothingWithoutAPlan() { #expect(FloorPlan().gridLines().isEmpty) }
+}
+
+private extension PlanPoint {
+    var isInNotch: Bool { x > 2.1 && y < 2.4 }
+}
+
 @Suite struct ScanProjectionTests {
     let plan = Fixtures.twoRoomPlan()
 

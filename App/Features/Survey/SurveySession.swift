@@ -38,7 +38,10 @@ final class SurveySession: NSObject {
     @ObservationIgnored let settings: AppSettings
     @ObservationIgnored let arSession = ARSession()
     @ObservationIgnored private weak var arView: ARView?
+    @ObservationIgnored private var stage: ARStage?
     @ObservationIgnored private var renderer: ARSceneRenderer?
+    /// Until a scan or a trace has found the floor, ARKit's own idea of where it is.
+    @ObservationIgnored private var seenFloorY: Double?
     @ObservationIgnored private var roomSession: RoomCaptureSession?
     @ObservationIgnored private var capturedRooms: [CapturedRoom] = []
     @ObservationIgnored private let measurement = MeasurementService()
@@ -101,21 +104,53 @@ final class SurveySession: NSObject {
 
     // MARK: Lifecycle
 
-    func attach(_ view: ARView) {
-        arView = view
+    /// Makes the camera's view and starts.
+    func makeView(_ colors: ARColors) -> ARView {
+        let view = ARStage.makeView()
+        #if DEBUG
+        if !ScreenshotMode.isOn { view.session = arSession }
+        #else
         view.session = arSession
+        #endif
+        let stage = ARStage(view: view)
+        arView = view
+        self.stage = stage
+        renderer = ARSceneRenderer(stage: stage, colors: colors)
+        stage.onTick = { [weak self] in self?.renderer?.updateLabels() }
+        #if DEBUG
+        if ScreenshotMode.isOn {
+            pose()
+            return view
+        }
+        #endif
         arSession.delegate = self
-        renderer = ARSceneRenderer(arView: view)
         start()
         startPolling()
+        return view
     }
+
+    #if DEBUG
+    /// Midway through a survey, for a picture.
+    private func pose() {
+        phase = .surveying
+        isTrackingNormal = true
+        lastSample = samples.last
+        cameraPlanPoint = PictureRoom.eye
+        cameraHeading = PictureRoom.heading
+        renderer?.showPlan(plan, floorY: floorY ?? 0)
+        refreshVisuals()
+    }
+    #endif
+
+    /// The floor things are drawn on. Only `floorY` is saved.
+    private var drawnFloorY: Double? { floorY ?? seenFloorY }
 
     private func start() {
         if floor.hasWorldMap, let map = loadWorldMap() {
             runWorldTracking(initialMap: map)
             phase = .relocalizing
             relocalizingSince = Date()
-            if !plan.walls.isEmpty { renderer?.showPlanWalls(plan, floorY: floorY ?? 0) }
+            if !plan.walls.isEmpty { renderer?.showPlan(plan, floorY: floorY ?? 0) }
         } else if floor.planKind == .none {
             switch startMode {
             case .auto where Self.supportsLiDARScan:
@@ -144,6 +179,7 @@ final class SurveySession: NSObject {
         heatTask?.cancel()
         if let roomSession, phase == .scanning { roomSession.stop(pauseARSession: true) }
         arSession.pause()
+        stage?.stop()
         persistSamples()
     }
 
@@ -172,6 +208,10 @@ final class SurveySession: NSObject {
         let forward = -t.columns.2
         cameraHeading = atan2(Double(forward.z), Double(forward.x))
         updateTracking(frame.camera.trackingState)
+        if floorY == nil, let y = FloorLevel.find(in: frame), abs(y - (seenFloorY ?? .infinity)) > 0.05 {
+            seenFloorY = y
+            refreshVisuals()
+        }
         if phase == .relocalizing, case .normal = frame.camera.trackingState {
             phase = .surveying
             statusMessage = "Back in place: the saved plan lines up."
@@ -212,7 +252,7 @@ final class SurveySession: NSObject {
         rs.run(configuration: RoomCaptureSession.Configuration())
         phase = .scanning
         statusMessage = capturedRooms.isEmpty
-            ? "Walk the room slowly, pointing at every wall. Tap Done Room when it's outlined."
+            ? "Walk the room slowly, pointing at every wall. Tap Finish Room when it's outlined."
             : "Scanning room \(capturedRooms.count + 1). Start from the doorway you came through."
     }
 
@@ -231,6 +271,7 @@ final class SurveySession: NSObject {
             roomsScanned = capturedRooms.count
             try await saveScan()
             livePlan = nil
+            renderer?.showPlan(plan, floorY: floorY ?? 0)
             phase = .surveying
             statusMessage = "Room \(roomsScanned) added. Scan another room, or start testing."
             arSession.delegate = self
@@ -239,6 +280,7 @@ final class SurveySession: NSObject {
             livePlan = nil
             phase = capturedRooms.isEmpty ? .starting : .surveying
             statusMessage = "Couldn't build the room: \(error.localizedDescription)"
+            if !plan.walls.isEmpty { renderer?.showPlan(plan, floorY: floorY ?? 0) }
             if capturedRooms.isEmpty { startRoomScan() }
         }
         refreshVisuals()
@@ -305,7 +347,7 @@ final class SurveySession: NSObject {
         floor.floorY = floorY
         try? context.save()
         renderer?.showTrace(tracePoints, closed: true)
-        renderer?.showPlanWalls(plan, floorY: floorY ?? 0)
+        renderer?.showPlan(plan, floorY: floorY ?? 0)
         phase = .surveying
         statusMessage = "Outline saved. Walk around and tap Test Here."
         saveWorldMap()
@@ -324,9 +366,11 @@ final class SurveySession: NSObject {
         guard canTest, let position = cameraWorldPosition else { return }
         isMeasuring = true
         statusMessage = nil
+        renderer?.showMeasuring(at: position, floorY: drawnFloorY)
         defer {
             isMeasuring = false
             progress = nil
+            renderer?.showMeasuring(at: nil, floorY: nil)
         }
         let (m, outcome) = await measurement.measure(profile: settings.surveyProfile) { [weak self] p in
             self?.progress = p
@@ -396,7 +440,9 @@ final class SurveySession: NSObject {
 
     func refreshVisuals() {
         guard let renderer else { return }
-        renderer.showSamples(samples, metric: metric, floorY: floorY)
+        let floorY = drawnFloorY
+        // Only tests taken on this visit land; earlier ones are already standing.
+        renderer.showSamples(samples, metric: metric, floorY: floorY, landing: lastSample != nil)
         renderer.showAccessPoints(accessPoints, ghost: ghost, floorY: floorY)
         let currentPlan = plan
         suggestedNext = currentPlan.isEmpty ? nil

@@ -190,6 +190,7 @@ private let tiAddress = HardwareAddress("00:AA:FD:12:34:56")!
         #expect(run([-35]).closeness == 1)
         #expect(run([-20]).closeness == 1)
         #expect(run([-65]).closeness == 0.5)
+        #expect(RSSIFilter.closeness(of: -65) == 0.5)
     }
 }
 

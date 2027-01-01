@@ -106,6 +106,18 @@
 - **Readability:** `ThemeTests` holds every theme to WCAG contrast. Over the camera, plain buttons are white, because no theme color can be counted on there.
 - **Pictures:** `SCREENSHOT_ROUTE=floor-spaceCow` opens a screen in a theme.
 
+## ADR-10: AR draws soft shapes in the theme's colors
+
+- **Choice:** glows, rings, beams and arcs are gray pictures made in code (`Glow`), tinted with a theme color and put on flat squares that turn to face the camera. It works on iOS 17 and costs little. RealityKit's bloom needs iOS 27, its particles and fades need iOS 18, and custom shaders need an Xcode component the build Mac lacks.
+- **Parts** (`App/Services/Spatial/`): `ARStage` owns the view and everything that changes per frame. `ARSceneRenderer` draws a survey and `FindScene` a hunt. Both take an `ARColors`, made from the theme's `Palette`, and hold no colors of their own.
+- **Signal colors** stay green to red in every theme (ADR-9): a pin's tip and the heatmap. The rest of a pin follows the theme.
+- **Masks are opaque gray, not see-through.** RealityKit reads opacity from brightness, and a see-through picture comes out with hard edges.
+- **Pins** are kept by sample ID, so a new test adds one and leaves the rest alone. A test is taken where the phone is, so its pin lands only after you step back from it. An estimated signal shows bars on its label, never dBm.
+- **Long surveys:** shapes and materials are made once and shared, which took opening 200 pins from 1.6 s to 0.1 s on a simulator. Only the 12 nearest pins within 6 m have labels.
+- **The floor** comes from the scan, or else from ARKit. Until it's found, Find assumes the phone is 1.3 m up. A floor ARKit found is used for drawing but not saved.
+- **Reduce Motion** keeps everything still.
+- **Pictures:** the simulator has no camera, so `arFind` and `arSurvey` draw the real scene in a made-up room (`PictureRoom`), without motion, so that a picture changes only when the drawing does.
+
 ## To confirm on a device (M0 spike)
 
 The code makes these assumptions; each needs a real LiDAR iPhone to check:
@@ -116,4 +128,6 @@ The code makes these assumptions; each needs a real LiDAR iPhone to check:
 4. Two rooms captured in one `ARSession` merge with `StructureBuilder` in the session's world frame, so earlier samples still line up.
 5. RoomPlan floor surfaces: `ScanProjection.floorPolygon` accepts corners in local XY or XZ. Check that room outlines match the walls.
 6. The heatmap texture's orientation on the AR floor plane (RealityKit) and in the SceneKit 3D viewer.
+   Also that the floor is found at the right height, so pins, ripples and the beacon stand on it (ADR-10).
 7. The ICMP reply format on Darwin datagram sockets, i.e. whether the reply includes the IP header. The code handles both cases.
+8. The AR drawing over a real room: that glows show in daylight, and that a long survey doesn't make the phone hot or drop frames. Only a simulator has been measured, at 60 frames a second with 200 pins.

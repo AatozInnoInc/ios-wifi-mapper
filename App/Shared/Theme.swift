@@ -48,6 +48,9 @@ struct Palette {
     var plan: PlanColors
     var find: FindColors
 
+    /// Panels and labels over the camera.
+    var overCamera: Color { page ?? .black }
+
     static let standard = Palette(button: Color(.buttonFill), plan: .blueprint, find: .neon)
 
     /// From the app icon.
@@ -70,8 +73,11 @@ struct PlanColors {
     /// Black on white, for images and reports.
     static let clean = PlanColors(background: .white, room: Color(white: 0.96), wall: Color(white: 0.12), text: Color(white: 0.12),
                                   window: Color(red: 0.85, green: 0.28, blue: 0.06))
-    static let minimap = PlanColors(background: .black.opacity(0.55), room: .white.opacity(0.08), wall: .white,
-                                    text: Color(red: 0.91, green: 0.94, blue: 1), window: Color(red: 1, green: 0.82, blue: 0.4))
+
+    /// See-through, for the minimap over the camera.
+    var overCamera: PlanColors {
+        PlanColors(background: background.opacity(0.72), room: room.opacity(0.8), wall: wall, text: text, window: window)
+    }
 }
 
 /// The Find screens, which are always dark. Cool to hot is far to near; warm also marks what can be tapped.
@@ -126,6 +132,9 @@ extension View {
 
     func findButton() -> some View { modifier(FindButton()) }
 
+    /// A panel over the camera: dark glass in the theme's color.
+    func cameraPanel(_ radius: CGFloat) -> some View { modifier(CameraPanel(radius: radius)) }
+
     func findCard() -> some View {
         padding(14)
             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
@@ -160,12 +169,27 @@ private struct ProminentButtonStyle: PrimitiveButtonStyle {
     private struct Styled: View {
         let configuration: Configuration
         @ThemePalette private var palette
+        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             // The accent color is light in dark mode, so rows can be read; white on it can't.
             let button = Button(configuration).buttonStyle(.borderedProminent).tint(palette.button)
-            if let text = palette.buttonText { button.foregroundStyle(text) } else { button }
+            // A theme's text color is for its bright button, and can't be read on the gray of one that's off.
+            if let text = palette.buttonText, isEnabled { button.foregroundStyle(text) } else { button }
         }
+    }
+}
+
+private struct CameraPanel: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.darkTheme) private var theme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background(theme.palette.overCamera.opacity(0.72), in: shape)
+            .background(.ultraThinMaterial, in: shape)
+            .overlay { shape.strokeBorder((theme.palette.accent ?? Color(.accent)).opacity(0.45)) }
     }
 }
 

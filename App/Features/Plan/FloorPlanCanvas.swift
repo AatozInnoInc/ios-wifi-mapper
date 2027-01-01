@@ -4,7 +4,9 @@ import WiFiMapperCore
 enum PlanStyle {
     /// In the theme's colors.
     case blueprint
-    case clean, minimap
+    case clean
+    /// The theme's, see-through.
+    case minimap
 }
 
 /// Things drawn on top of the plan.
@@ -98,8 +100,15 @@ struct FloorPlanCanvas: View {
         switch style {
         case .blueprint: palette.plan
         case .clean: .clean
-        case .minimap: .minimap
+        case .minimap: theme.palette.plan.overCamera
         }
+    }
+
+    /// Routers and suggestions, and "you are here". Fixed colors on a plan, and the theme's over the camera.
+    private var markers: (router: Color, letter: Color, suggestion: Color, you: Color, next: Color) {
+        guard style == .minimap else { return (.orange, .black, .green, .blue, .cyan) }
+        let accent = theme.palette.accent ?? Color(.accent)
+        return (accent, theme.palette.overCamera, accent, theme.palette.find.cool, theme.palette.find.hot)
     }
 
     private var contentBounds: Rect {
@@ -247,7 +256,7 @@ struct FloorPlanCanvas: View {
         if let next = overlay.nextHint {
             let c = t.view(next)
             let ring = Path(ellipseIn: CGRect(x: c.x - 12, y: c.y - 12, width: 24, height: 24))
-            context.stroke(ring, with: .color(.cyan), style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+            context.stroke(ring, with: .color(markers.next), style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
         }
 
         for s in overlay.samples {
@@ -275,16 +284,17 @@ struct FloorPlanCanvas: View {
         for ap in overlay.accessPoints {
             let c = t.view(ap.planPoint)
             context.fill(Path(ellipseIn: CGRect(x: c.x - 10, y: c.y - 10, width: 20, height: 20)),
-                         with: .color(ap.isEstimated ? .orange.opacity(0.6) : .orange))
+                         with: .color(markers.router.opacity(ap.isEstimated ? 0.6 : 1)))
             context.stroke(Path(ellipseIn: CGRect(x: c.x - 10, y: c.y - 10, width: 20, height: 20)), with: .color(.white), lineWidth: 1.5)
-            context.draw(Text(ap.kind == .router ? "R" : "N").font(.system(size: 11, weight: .bold)).foregroundStyle(.black), at: c)
+            context.draw(Text(ap.kind == .router ? "R" : "N").font(.system(size: 11, weight: .bold)).foregroundStyle(markers.letter), at: c)
         }
 
         for sgt in overlay.suggestions {
             let c = t.view(sgt)
             context.stroke(Path(ellipseIn: CGRect(x: c.x - 13, y: c.y - 13, width: 26, height: 26)),
-                           with: .color(.green), style: StrokeStyle(lineWidth: 2.5, dash: [5, 3]))
-            context.draw(Text("Suggested").font(.system(size: 9, weight: .semibold)).foregroundStyle(.green),
+                           with: .color(markers.suggestion), style: StrokeStyle(lineWidth: 2.5, dash: [5, 3]))
+            if style == .minimap { continue } // Too small for words, and it's labelled in AR.
+            context.draw(Text("Suggested").font(.system(size: 9, weight: .semibold)).foregroundStyle(markers.suggestion),
                          at: CGPoint(x: c.x, y: c.y + 20))
         }
 
@@ -314,8 +324,8 @@ struct FloorPlanCanvas: View {
             cone.move(to: c)
             cone.addArc(center: c, radius: 22, startAngle: .radians(heading - 0.45), endAngle: .radians(heading + 0.45), clockwise: false)
             cone.closeSubpath()
-            context.fill(cone, with: .color(.blue.opacity(0.35)))
-            context.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(.blue))
+            context.fill(cone, with: .color(markers.you.opacity(0.35)))
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(markers.you))
             context.stroke(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(.white), lineWidth: 2)
         }
     }

@@ -23,6 +23,7 @@ enum FullPageCapture {
             if let name = try? String(contentsOf: trigger, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
                   !name.isEmpty, !name.contains("/") {
                 try? FileManager.default.removeItem(at: trigger)
+                while !PictureRoom.isReady, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
                 await capture(as: name)
             }
             try? await Task.sleep(for: .milliseconds(250))
