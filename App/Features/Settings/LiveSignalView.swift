@@ -10,7 +10,7 @@ struct LiveSignalView: View {
     @State private var canOpen = true
 
     var body: some View {
-        List {
+        PageList {
             Section {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in status }
             } footer: {

@@ -7,7 +7,7 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         NavigationStack {
-            Form {
+            PageList {
                 #if os(iOS)
                 Section {
                     NavigationLink { LiveSignalView() } label: {
@@ -19,6 +19,18 @@ struct SettingsView: View {
                     Text("Without it, bars are estimated from latency and speed, and no dBm is shown.")
                 }
                 #endif
+
+                Section {
+                    Picker("Dark theme", selection: $settings.darkTheme) {
+                        ForEach(DarkTheme.allCases) { ThemeLabel(theme: $0).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text("Dark theme")
+                } footer: {
+                    Text("Shows when this device is in dark mode.")
+                }
 
                 Section("Survey") {
                     Picker("Test at each point", selection: $settings.surveyProfile) {
@@ -70,9 +82,30 @@ struct SettingsView: View {
                     Text("Glowfield keeps scans and measurements on this device. Speed tests talk to Cloudflare's speed-test servers, which see your IP address as with any website.")
                 }
             }
-            .formStyle(.grouped)
             .navigationTitle("Settings")
         }
+    }
+}
+
+/// A theme's name beside its main colors.
+private struct ThemeLabel: View {
+    let theme: DarkTheme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: -6) {
+                ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
+                    Circle().fill(color).frame(width: 20, height: 20).overlay { Circle().strokeBorder(.gray.opacity(0.4)) }
+                }
+            }
+            .accessibilityHidden(true)
+            Text(theme.name)
+        }
+    }
+
+    private var colors: [Color] {
+        let p = theme.palette
+        return [p.page ?? .black, p.accent ?? Color(.accent), p.plan.background, p.find.cool, p.find.mild]
     }
 }
 
@@ -132,6 +165,7 @@ struct OnboardingView: View {
         }
         .tabViewStyle(.page)
         .indexViewStyle(.page(backgroundDisplayMode: .always))
+        .themedPage() // The pages stop short of the screen's edges.
     }
     #endif
 
@@ -147,6 +181,8 @@ struct OnboardingView: View {
                     .prominent()
                     .padding(.bottom, 60)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .themedPage()
         }
     }
 }

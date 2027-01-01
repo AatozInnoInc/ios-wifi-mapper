@@ -1,5 +1,6 @@
 import Network
 import SwiftData
+import SwiftUI
 import WiFiMapperCore
 import XCTest
 @testable import WiFiMapper
@@ -192,5 +193,41 @@ final class HeatmapImageTests: XCTestCase {
 
     func testRejectsMismatchedBuffer() {
         XCTAssertNil(HeatmapImage.cgImage([0, 0, 0], width: 1, height: 1))
+    }
+}
+
+final class ThemeTests: XCTestCase {
+    /// WCAG contrast: 4.5 for text, 3 for large text, lines and shapes.
+    func testEveryThemeCanBeRead() {
+        for theme in DarkTheme.allCases {
+            let p = theme.palette, name = theme.name
+            func check(_ front: Color, on back: Color, _ least: Double, _ what: String) {
+                let c = contrast(front, back)
+                XCTAssertGreaterThanOrEqual(c, least, "\(name): \(what) is \(c)")
+            }
+            if let page = p.page, let row = p.row, let accent = p.accent {
+                for back in [page, row] {
+                    check(.white, on: back, 7, "text")
+                    check(accent, on: back, 4.5, "tappable text")
+                }
+            }
+            if let text = p.buttonText { check(text, on: p.button, 4.5, "button text") }
+            check(p.plan.text, on: p.plan.room, 4.5, "room names")
+            check(p.plan.wall, on: p.plan.room, 3, "walls")
+            for back in [p.find.top, p.find.bottom] {
+                for color in [p.find.cool, p.find.mild, p.find.warm, p.find.hot] { check(color, on: back, 3, "the Find meter") }
+            }
+            check(p.find.buttonText, on: p.find.warm, 3, "the Find button")
+        }
+    }
+
+    private func contrast(_ a: Color, _ b: Color) -> Double {
+        let (x, y) = (luminance(a), luminance(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    private func luminance(_ color: Color) -> Double {
+        let c = color.resolve(in: EnvironmentValues())
+        return 0.2126 * Double(c.linearRed) + 0.7152 * Double(c.linearGreen) + 0.0722 * Double(c.linearBlue)
     }
 }

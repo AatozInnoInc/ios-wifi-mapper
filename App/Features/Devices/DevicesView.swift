@@ -12,6 +12,13 @@ struct DevicesView: View {
     @State private var scanner = DeviceScanner()
     @State private var bluetooth = RadioModel.bluetooth()
     @State private var wifi = RadioModel.wifi()
+    #if os(iOS)
+    @Environment(AppSettings.self) private var settings
+    @State private var location = LocationPermission()
+    /// Being followed through the camera.
+    @State private var inAR: Emitter?
+    @State private var hasNoRouter = false
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -27,11 +34,14 @@ struct DevicesView: View {
                     } label: {
                         Label("Find a Device", systemImage: "scope")
                     }
+                    #if os(iOS)
+                    if Platform.hasAR { routerInAR }
+                    #endif
                 }
                 switch source {
                 case .network: NetworkDevices(scanner: scanner)
-                case .bluetooth: NearbyRadios(model: bluetooth, note: Self.bluetoothNote)
-                case .wifi: NearbyRadios(model: wifi, note: Self.wifiNote)
+                case .bluetooth: NearbyRadios(model: bluetooth, note: Self.bluetoothNote, openAR: openAR)
+                case .wifi: NearbyRadios(model: wifi, note: Self.wifiNote, openAR: openAR)
                 }
             }
             .navigationTitle("Devices")
@@ -43,21 +53,69 @@ struct DevicesView: View {
                 case .wifi: await wifi.listen()
                 }
             }
+            #if os(iOS)
+            .fullScreenCover(item: $inAR) { FollowInAR($0) }
+            #endif
         }
     }
+
+    /// Nil where there's no AR.
+    private var openAR: ((Emitter) -> Void)? {
+        #if os(iOS)
+        Platform.hasAR ? { inAR = $0 } : nil
+        #else
+        nil
+        #endif
+    }
+
+    #if os(iOS)
+    @ViewBuilder
+    private var routerInAR: some View {
+        if settings.hasLiveSignal {
+            Button {
+                Task { await findRouter() }
+            } label: {
+                routerLabel("Leads you to the access point you're connected to.")
+            }
+            if hasNoRouter { Text(AccessPointScanner.notJoined).font(.callout).foregroundStyle(.orange) }
+        } else {
+            NavigationLink { LiveSignalView() } label: { routerLabel("Set up live signal first.") }
+        }
+    }
+
+    private func routerLabel(_ note: String) -> some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text("Find Your Router in AR")
+                // Not .secondary, which in a button is a fainter version of its color.
+                Text(note).font(.caption).foregroundStyle(Color.secondary)
+            }
+        } icon: {
+            Image(systemName: "arkit")
+        }
+    }
+
+    private func findRouter() async {
+        if !location.isGranted { location.request() }
+        let router = await AccessPointScanner.joined()
+        hasNoRouter = router == nil
+        inAR = router
+    }
+    #endif
 
     #if os(macOS)
     static let bluetoothNote = "Bluetooth LE devices, loudest first. Apple hides their addresses from apps. Classic Bluetooth devices show theirs, but only answer in pairing mode or when connected to this Mac."
     static let wifiNote = "Every access point this Mac can hear, loudest first. The level updates every few seconds."
     #else
     static let bluetoothNote = "Bluetooth LE devices, loudest first. Apple hides their addresses from apps, and older Bluetooth devices, such as many speakers, can't be seen from iPhone and iPad."
-    static let wifiNote = "iPhone and iPad only let apps see the access point you're connected to. Set up live signal in Settings to see its level. A Mac can see every one nearby."
+    static let wifiNote = "iPhone and iPad only let apps see the access point you're connected to. With live signal set up, you can follow it to where it is. A Mac can see every one nearby."
     #endif
 }
 
 private struct NearbyRadios: View {
     let model: RadioModel
     let note: String
+    let openAR: ((Emitter) -> Void)?
     @State private var location = LocationPermission()
 
     var body: some View {
@@ -76,7 +134,7 @@ private struct NearbyRadios: View {
             } else {
                 ForEach(model.heard) { h in
                     if Finder.canFollow(h.emitter.kind) {
-                        NavigationLink { FindView(h.emitter) } label: { HeardRow(heard: h) }
+                        NavigationLink { FindView(h.emitter) } label: { HeardRow(heard: h, openAR: openAR) }
                     } else {
                         HeardRow(heard: h)
                     }
@@ -93,6 +151,7 @@ private struct NearbyRadios: View {
 private struct HeardRow: View {
     @Environment(AppSettings.self) private var settings
     let heard: HeardEmitter
+    var openAR: ((Emitter) -> Void)?
 
     var body: some View {
         HStack {
@@ -106,6 +165,13 @@ private struct HeardRow: View {
             if let level = heard.level {
                 Text("\(Int(level.rounded())) dBm").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 SignalBarsView(bars: settings.grade.level(forRSSI: Int(level.rounded())).rawValue, size: 16)
+            }
+            if let openAR {
+                Button("Find in AR", systemImage: "arkit") { openAR(heard.emitter) }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .font(.title3)
+                    .padding(.leading, 6)
             }
         }
     }
@@ -125,6 +191,9 @@ private struct HeardRow: View {
 }
 
 private struct NetworkDevices: View {
+    private static let noSignal = Platform.hasAR
+        ? " Apps only learn a network device's address, not its signal, so AR can't lead you to one. Your router is the exception."
+        : ""
     @Environment(NetworkMonitor.self) private var network
     @Environment(AppSettings.self) private var settings
     let scanner: DeviceScanner
@@ -139,7 +208,7 @@ private struct NetworkDevices: View {
             .disabled(scanner.scanning || !network.isWiFi)
             if scanner.scanning { ProgressView(value: scanner.progress) }
         } footer: {
-            Text("Lists devices that announce themselves (Bonjour) or answer on common ports. Many phones and smart devices stay silent, so the real count is usually higher.")
+            Text("Lists devices that announce themselves (Bonjour) or answer on common ports. Many phones and smart devices stay silent, so the real count is usually higher." + Self.noSignal)
         }
 
         if !scanner.changes.isEmpty {

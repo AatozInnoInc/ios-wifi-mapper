@@ -10,6 +10,7 @@ struct WiFiMapperApp: App {
     var body: some Scene {
         WindowGroup {
             root
+                .themed(settings.darkTheme)
                 .environment(settings)
                 .environment(network)
                 .environment(SignalBridge.shared)
@@ -23,7 +24,7 @@ struct WiFiMapperApp: App {
         #if os(macOS)
         // Glowfield › Settings…, where Mac apps keep them.
         Settings {
-            SettingsView().environment(settings).frame(width: 540, height: 680)
+            SettingsView().themed(settings.darkTheme).environment(settings).frame(width: 540, height: 680)
         }
         #endif
     }

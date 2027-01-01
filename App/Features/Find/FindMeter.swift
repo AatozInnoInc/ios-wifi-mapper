@@ -6,9 +6,11 @@ struct FindMeter: View {
     let finder: Finder
     var size = 260.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.darkTheme) private var theme
 
     // Three quarters of a circle, open at the bottom.
     private let sweep = 0.75, start = 135.0
+    private var colors: FindColors { theme.palette.find }
 
     var body: some View {
         let isLost = finder.advice == .lost
@@ -17,9 +19,9 @@ struct FindMeter: View {
             ZStack {
                 arc(1).stroke(.white.opacity(0.1), style: StrokeStyle(lineWidth: size * 0.085, lineCap: .round))
                 arc(closeness)
-                    .stroke(AngularGradient(gradient: Theme.heat, center: .center, startAngle: .degrees(start), endAngle: .degrees(start + 360 * sweep)),
+                    .stroke(AngularGradient(gradient: colors.heat, center: .center, startAngle: .degrees(start), endAngle: .degrees(start + 360 * sweep)),
                             style: StrokeStyle(lineWidth: size * 0.085, lineCap: .round))
-                    .shadow(color: Theme.heat(at: closeness).opacity(0.8), radius: size * 0.05)
+                    .shadow(color: colors.heat(at: closeness).opacity(0.8), radius: size * 0.05)
                     .opacity(finder.closeness == nil ? 0 : isLost ? 0.3 : 1)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: closeness)
                 VStack(spacing: 2) {
@@ -37,7 +39,7 @@ struct FindMeter: View {
             .frame(width: size, height: size)
             Label(finder.advice.title, systemImage: finder.advice.icon)
                 .font(.title2.bold())
-                .foregroundStyle(isLost || finder.closeness == nil ? .white.opacity(0.7) : Theme.heat(at: closeness))
+                .foregroundStyle(isLost || finder.closeness == nil ? .white.opacity(0.7) : colors.heat(at: closeness))
                 .padding(.top, -size * 0.12)
         }
         .accessibilityElement(children: .ignore)

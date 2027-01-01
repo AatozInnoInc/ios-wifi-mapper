@@ -2,44 +2,9 @@ import SwiftUI
 import WiFiMapperCore
 
 enum PlanStyle {
-    case blueprint, clean, minimap
-
-    var background: Color {
-        switch self {
-        case .blueprint: Color(red: 0.118, green: 0.306, blue: 0.549)
-        case .clean: .white
-        case .minimap: Color.black.opacity(0.55)
-        }
-    }
-
-    var roomFill: Color {
-        switch self {
-        case .blueprint: Color(red: 0.165, green: 0.365, blue: 0.624)
-        case .clean: Color(white: 0.96)
-        case .minimap: Color.white.opacity(0.08)
-        }
-    }
-
-    var wall: Color {
-        switch self {
-        case .blueprint, .minimap: .white
-        case .clean: Color(white: 0.12)
-        }
-    }
-
-    var text: Color {
-        switch self {
-        case .blueprint, .minimap: Color(red: 0.91, green: 0.94, blue: 1)
-        case .clean: Color(white: 0.12)
-        }
-    }
-
-    var accent: Color {
-        switch self {
-        case .blueprint, .minimap: Color(red: 1, green: 0.82, blue: 0.4)
-        case .clean: Color(red: 0.85, green: 0.28, blue: 0.06)
-        }
-    }
+    /// In the theme's colors.
+    case blueprint
+    case clean, minimap
 }
 
 /// Things drawn on top of the plan.
@@ -122,10 +87,20 @@ struct FloorPlanCanvas: View {
     /// Keeps the view centred on this point (the minimap follows the phone).
     var follow: PlanPoint?
 
+    @ThemePalette private var palette
+    @Environment(\.darkTheme) private var theme
     @State private var zoom = 1.0
     @State private var steadyZoom = 1.0
     @State private var pan = CGSize.zero
     @State private var steadyPan = CGSize.zero
+
+    private var colors: PlanColors {
+        switch style {
+        case .blueprint: palette.plan
+        case .clean: .clean
+        case .minimap: .minimap
+        }
+    }
 
     private var contentBounds: Rect {
         var pts: [PlanPoint] = []
@@ -162,7 +137,7 @@ struct FloorPlanCanvas: View {
                 onTap?(t.plan(location))
             }
         }
-        .background(style.background)
+        .background(colors.background)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
     }
@@ -202,7 +177,7 @@ struct FloorPlanCanvas: View {
 
         for room in plan.rooms {
             let path = polygonPath(room.polygon.points, t)
-            context.fill(path, with: .color(overlay.highlightRooms.contains(room.id) ? Color.red.opacity(0.25) : style.roomFill))
+            context.fill(path, with: .color(overlay.highlightRooms.contains(room.id) ? Color.red.opacity(0.25) : colors.room))
         }
 
         if let hm = overlay.heatmap {
@@ -213,7 +188,7 @@ struct FloorPlanCanvas: View {
 
         let lineScale = max(0.6, min(1.6, t.scale / 40))
         for o in plan.objects {
-            context.stroke(polygonPath(o.corners, t), with: .color(style.wall.opacity(0.45)),
+            context.stroke(polygonPath(o.corners, t), with: .color(colors.wall.opacity(0.45)),
                            style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
         }
 
@@ -221,7 +196,7 @@ struct FloorPlanCanvas: View {
             var p = Path()
             p.move(to: t.view(w.segment.a))
             p.addLine(to: t.view(w.segment.b))
-            context.stroke(p, with: .color(style.wall),
+            context.stroke(p, with: .color(colors.wall),
                            style: StrokeStyle(lineWidth: (w.isExterior ? 4 : 2.5) * lineScale, lineCap: .square))
         }
 
@@ -232,7 +207,7 @@ struct FloorPlanCanvas: View {
                 var cut = Path()
                 cut.move(to: a)
                 cut.addLine(to: b)
-                context.stroke(cut, with: .color(style.roomFill), lineWidth: 5 * lineScale)
+                context.stroke(cut, with: .color(colors.room), lineWidth: 5 * lineScale)
                 if o.kind == .door {
                     let r = o.segment.length
                     let open = t.view(o.segment.a + o.segment.normal * r)
@@ -243,13 +218,13 @@ struct FloorPlanCanvas: View {
                     swing.addArc(center: a, radius: hypot(open.x - a.x, open.y - a.y),
                                  startAngle: .radians(start), endAngle: .radians(end),
                                  clockwise: shortestIsClockwise(start, end))
-                    context.stroke(swing, with: .color(style.wall.opacity(0.7)), lineWidth: 1)
+                    context.stroke(swing, with: .color(colors.wall.opacity(0.7)), lineWidth: 1)
                 }
             case .window:
                 var p = Path()
                 p.move(to: a)
                 p.addLine(to: b)
-                context.stroke(p, with: .color(style.accent), lineWidth: 3 * lineScale)
+                context.stroke(p, with: .color(colors.window), lineWidth: 3 * lineScale)
             }
         }
 
@@ -258,14 +233,14 @@ struct FloorPlanCanvas: View {
                 var n = w.segment.normal
                 if plan.isOnFloor(w.segment.midpoint + n * 0.3) { n = n * -1 }
                 let p = t.view(w.segment.midpoint + n * (14 / t.scale))
-                context.draw(Text(units.length(w.segment.length)).font(.system(size: 9)).foregroundStyle(style.text.opacity(0.8)), at: p)
+                context.draw(Text(units.length(w.segment.length)).font(.system(size: 9)).foregroundStyle(colors.text.opacity(0.8)), at: p)
             }
         }
 
         for room in plan.rooms where t.scale > 18 {
             let c = t.view(room.polygon.centroid)
-            context.draw(Text(room.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(style.text), at: c)
-            context.draw(Text(units.area(room.area)).font(.system(size: 9)).foregroundStyle(style.text.opacity(0.8)),
+            context.draw(Text(room.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(colors.text), at: c)
+            context.draw(Text(units.area(room.area)).font(.system(size: 9)).foregroundStyle(colors.text.opacity(0.8)),
                          at: CGPoint(x: c.x, y: c.y + 14))
         }
 
@@ -321,14 +296,14 @@ struct FloorPlanCanvas: View {
 
         for v in overlay.visited {
             let c = t.view(v)
-            context.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: .color(Theme.cyan))
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: .color(theme.palette.find.cool))
         }
         if let target = overlay.target {
             let c = t.view(target.point), r = target.radius * t.scale
             let ring = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-            context.fill(ring, with: .color(Theme.pink.opacity(0.22)))
-            context.stroke(ring, with: .color(Theme.pink), lineWidth: 2)
-            context.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(Theme.pink))
+            context.fill(ring, with: .color(theme.palette.find.warm.opacity(0.22)))
+            context.stroke(ring, with: .color(theme.palette.find.warm), lineWidth: 2)
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(theme.palette.find.warm))
             context.stroke(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(.white), lineWidth: 2)
         }
 

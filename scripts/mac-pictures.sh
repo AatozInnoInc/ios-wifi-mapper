@@ -8,7 +8,8 @@ binary="$1/Contents/MacOS/Glowfield"
 shift
 screens=("$@")
 if [ ${#screens[@]} -eq 0 ]; then
-  screens=(projects project floor survey signal devices bluetooth wifi target find settings insights compare export welcome)
+  screens=(projects project floor survey signal devices bluetooth wifi target find settings insights compare export welcome
+           settings-spaceCow floor-spaceCow devices-spaceCow)
 fi
 
 work=$(mktemp -d)
