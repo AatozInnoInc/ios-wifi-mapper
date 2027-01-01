@@ -15,7 +15,7 @@ struct FindARView: View {
     var body: some View {
         ZStack {
             Container(scene: scene, colors: ARColors(theme.palette)).ignoresSafeArea()
-            NeonFrame(closeness: finder.advice == .lost ? nil : finder.closeness, colors: colors).ignoresSafeArea()
+            NeonFrame(closeness: finder.advice == .lost ? nil : finder.closeness, light: scene.light, colors: colors).ignoresSafeArea()
             if let direction = scene.direction, !direction.isInView {
                 BeaconArrow(direction: direction, colors: colors, distance: settings.units.length(direction.distance))
             }
@@ -83,33 +83,6 @@ struct FindARView: View {
         func makeUIView(context: Context) -> ARView { scene.start(colors) }
         func updateUIView(_ view: ARView, context: Context) {}
     }
-}
-
-/// The icon's neon frame around the whole screen, going from the theme's far color to its near one.
-private struct NeonFrame: View {
-    let closeness: Double?
-    let colors: FindColors
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let c = closeness ?? 0
-        let near = Color(uiColor: heat(c)), ahead = Color(uiColor: heat(c + 0.22)), behind = Color(uiColor: heat(c - 0.22))
-        let gradient = AngularGradient(colors: [ahead, near, behind, near, ahead, near, behind, near, ahead], center: .center, angle: .degrees(-50))
-        let shape = RoundedRectangle(cornerRadius: 50, style: .continuous).inset(by: 7)
-        ZStack {
-            // Neon needs the dark around it, which a bright room doesn't have.
-            shape.stroke(colors.top.opacity(0.6), lineWidth: 36).blur(radius: 16)
-            shape.stroke(gradient, lineWidth: 12 + 10 * c).blur(radius: 12)
-            shape.stroke(gradient, lineWidth: 5)
-            shape.stroke(.white.opacity(0.55), lineWidth: 1.2)
-        }
-        .opacity(closeness == nil ? 0.45 : 0.7 + 0.3 * c)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: closeness)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true) // The meter says the same.
-    }
-
-    private func heat(_ closeness: Double) -> UIColor { colors.blend(at: closeness) }
 }
 
 /// Which way to turn, at the edge of the screen, when the light is out of view.

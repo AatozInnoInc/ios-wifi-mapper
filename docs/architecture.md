@@ -114,7 +114,10 @@
 - **Masks are opaque gray, not see-through.** RealityKit reads opacity from brightness, and a see-through picture comes out with hard edges.
 - **Pins** are kept by sample ID, so a new test adds one and leaves the rest alone. A test is taken where the phone is, so its pin lands only after you step back from it. An estimated signal shows bars on its label, never dBm.
 - **Long surveys:** shapes and materials are made once and shared, which took opening 200 pins from 1.6 s to 0.1 s on a simulator. Only the 12 nearest pins within 6 m have labels.
-- **The floor** comes from the scan, or else from ARKit. Until it's found, Find assumes the phone is 1.3 m up. A floor ARKit found is used for drawing but not saved.
+- **The floor** comes from the scan, or else from ARKit: the largest surface it calls a floor, or one too low to be a table or bed. Find draws nothing until the floor is found, asks for the phone to be pointed at it, and after 8 seconds assumes the phone is 1.3 m up. A floor ARKit found is used for drawing but not saved.
+- **Nothing hides behind real objects,** so a ring that passes through a wall seems to climb it. Find's ripples therefore stop at the nearest thing ahead (`FindScene.reach`, by raycast), and the beacon's rings stay close to it. Hiding things properly takes a live mesh of the room, which costs power.
+- **Brightness:** Find glows less in a dark room, going by ARKit's light estimate, and the beacon gets slimmer as you walk up to it.
+- **Nothing blurred is animated over the camera.** SwiftUI blurs again for every frame: the neon frame did that and cut Find to about 30 frames a second. `NeonFrame` is blurred once, as a picture, and Core Animation changes its colors.
 - **Reduce Motion** keeps everything still.
 - **Pictures:** the simulator has no camera, so `arFind` and `arSurvey` draw the real scene in a made-up room (`PictureRoom`), without motion, so that a picture changes only when the drawing does.
 
@@ -130,4 +133,4 @@ The code makes these assumptions; each needs a real LiDAR iPhone to check:
 6. The heatmap texture's orientation on the AR floor plane (RealityKit) and in the SceneKit 3D viewer.
    Also that the floor is found at the right height, so pins, ripples and the beacon stand on it (ADR-10).
 7. The ICMP reply format on Darwin datagram sockets, i.e. whether the reply includes the IP header. The code handles both cases.
-8. The AR drawing over a real room: that glows show in daylight, and that a long survey doesn't make the phone hot or drop frames. Only a simulator has been measured, at 60 frames a second with 200 pins.
+8. The AR drawing over a real room: that glows show in daylight, and that a long survey doesn't make the phone hot or drop frames. Build 24 stuttered on an iPhone 16 Pro and was too bright in a dark room. Both are fixed in the simulator: 60 frames a second for 45 seconds with a changing signal, and with 200 pins. Also that ripples stop at walls, which needs a real camera.
