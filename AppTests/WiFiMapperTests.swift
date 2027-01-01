@@ -199,7 +199,7 @@ final class HeatmapImageTests: XCTestCase {
 final class ThemeTests: XCTestCase {
     /// WCAG contrast: 4.5 for text, 3 for large text, lines and shapes.
     func testEveryThemeCanBeRead() {
-        for theme in DarkTheme.allCases {
+        for theme in DarkTheme.all {
             let p = theme.palette, name = theme.name
             func check(_ front: Color, on back: Color, _ least: Double, _ what: String) {
                 let c = contrast(front, back)
@@ -209,6 +209,7 @@ final class ThemeTests: XCTestCase {
                 for back in [page, row] {
                     check(.white, on: back, 7, "text")
                     check(accent, on: back, 4.5, "tappable text")
+                    check(secondary(on: back), on: back, 4.5, "captions")
                 }
             }
             if let text = p.buttonText { check(text, on: p.button, 4.5, "button text") }
@@ -219,6 +220,19 @@ final class ThemeTests: XCTestCase {
             }
             check(p.find.buttonText, on: p.find.warm, 3, "the Find button")
         }
+    }
+
+    func testEveryThemeHasItsOwnID() {
+        XCTAssertEqual(Set(DarkTheme.all.map(\.id)).count, DarkTheme.all.count)
+        XCTAssertEqual(DarkTheme.withID("jade").name, "Jade")
+        XCTAssertEqual(DarkTheme.withID("gone"), .standard)
+    }
+
+    /// Apple's secondary label in dark mode, which lets 40% of what's behind it through.
+    private func secondary(on back: Color) -> Color {
+        let b = back.resolve(in: EnvironmentValues())
+        func over(_ front: Double, _ back: Float) -> Double { front / 255 * 0.6 + Double(back) * 0.4 }
+        return Color(red: over(235, b.red), green: over(235, b.green), blue: over(245, b.blue))
     }
 
     private func contrast(_ a: Color, _ b: Color) -> Double {

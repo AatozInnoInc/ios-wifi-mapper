@@ -98,7 +98,9 @@
 
 ## ADR-9: A theme is a set of colors, for dark mode only
 
-- **Choice:** `DarkTheme` lists the themes and `Palette` holds one's colors (`App/Shared/Theme.swift`). Views ask for `@ThemePalette` and never for a theme by name, so adding one means adding a case and its colors. The theme reaches every window, sheet and cover through the environment.
+- **Choice:** `DarkTheme.all` lists the themes and `Palette` holds one's colors (`App/Shared/Theme.swift`). Views ask for `@ThemePalette` and never for a theme by name, so adding one means adding its colors. The theme reaches every window, sheet and cover through the environment.
+- **The owner's themes** (`ThemePresets.swift`) come from their other apps, which describe a theme with the same named colors. `ThemeColors.palette` turns any of them into a Glowfield palette with one rule. Only the colors come over: materials and motion have no counterpart here, so a theme that differs only in those is left out.
+- **Text** outside floor plans stays the system's white. Setting a text color on a whole page also takes the accent color off its tappable rows.
 - **Light mode** always has the plain look. So do reports and exported images, which are drawn in light mode. The Find screens are always dark, so they follow the theme in light mode too.
 - **Signal colors** aren't part of a theme: a heatmap means the same thing in all of them.
 - **Readability:** `ThemeTests` holds every theme to WCAG contrast. Over the camera, plain buttons are white, because no theme color can be counted on there.

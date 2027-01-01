@@ -9,11 +9,11 @@ Status as of 2026-12-31.
 | `Packages/WiFiMapperCore` | Tested: 126 tests in 29 suites. Includes the building blocks for Find mode (`Emitters/`). |
 | `App/` on iPhone and iPad | On TestFlight. Builds on Xcode 27.3 with no warnings, and every screen draws on sample data in the simulator. The camera screens (scan, AR survey) have never run on a device. |
 | `App/` on the Mac | On TestFlight (ADR-8). A live measurement in the sandboxed app gave dBm, band, router ping and speeds. Nobody has walked a building with it yet. |
-| `AppTests/` | 13 tests pass on the simulator, 17 on the Mac. |
+| `AppTests/` | 14 tests pass on the simulator, 18 on the Mac. |
 | Find mode | Built: the Devices tab lists network devices, Bluetooth and Wi-Fi access points, and Find a Device follows one with a meter, a floor plan and (iPhone and iPad) an AR pin. An iPhone can also follow the access point it's on. Only tried on sample data so far, never with real radios or a camera. |
 | Release | Through a shared private pipeline (ADR-7). |
 | Glowfield Signal shortcut | Comes with the app, signed by Apple, and feeds it in the background (see `shortcut.md`). Proven in the simulator with made-up numbers; not yet on a device. |
-| App icon and themes | The Space Cow icon, and a Space Cow dark theme beside the standard one (ADR-9). The owner will send more themes. |
+| App icon and themes | The Space Cow icon, and 25 dark themes to choose from: the standard one, Space Cow, and 23 from the owner's other apps (ADR-9). |
 
 ## Next steps, in order
 
