@@ -49,6 +49,8 @@ struct ScreenshotRoot: View {
         }
         .task { await FullPageCapture.serve() }
         .preferredColorScheme(ScreenshotMode.isDark ? .dark : nil)
+        // Or a picture could be taken halfway through a change.
+        .transaction { $0.disablesAnimations = true }
     }
 
     @ViewBuilder

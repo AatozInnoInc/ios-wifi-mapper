@@ -66,7 +66,7 @@ final class ARStage {
             lastTick = time
             onTick?()
             #if DEBUG
-            PictureRoom.drew(after: time)
+            PictureRoom.drew()
             #endif
         }
     }

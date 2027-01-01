@@ -8,20 +8,22 @@ import WiFiMapperCore
 @MainActor
 enum PictureRoom {
     private static var isHunt: Bool { ScreenshotMode.route == "arFind" }
+    private static var isShown: Bool { isHunt || ScreenshotMode.route == "arSurvey" }
     /// In the bedroom for a hunt, in the living room for a survey.
     static var eye: PlanPoint { isHunt ? [6.5, 8.8] : [3.7, 4.8] }
     private static var target: PlanPoint { isHunt ? [8.9, 5.4] : [1.75, 1] }
     private static let eyeHeight: Float = 1.55
     static var heading: Double { atan2(target.y - eye.y, target.x - eye.x) }
 
-    /// RealityKit draws a moment after the rest of the screen, so a picture has to wait for it.
-    private(set) static var isReady = true
+    /// RealityKit draws a moment after the rest of the screen, and labels come a few at a time, so a picture has to wait.
+    /// It counts what was drawn, not seconds: on a busy Mac, a second can pass in two frames.
+    static var isReady: Bool { !isShown || steps > 20 }
+    private static var steps = 0
 
-    /// `time` is how long the scene has been running.
-    static func drew(after time: TimeInterval) { if time > 1.5 { isReady = true } }
+    /// Called about ten times a second while the scene runs.
+    static func drew() { steps += 1 }
 
     static func makeView() -> ARView {
-        isReady = false
         let view = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
         view.environment.background = .color(UIColor(white: 0.85, alpha: 1))
         let from = SIMD3(Float(eye.x), eyeHeight, Float(eye.y))

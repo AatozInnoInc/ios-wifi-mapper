@@ -363,19 +363,21 @@ final class TestPin {
         if upper.isEnabled != isSeen { upper.isEnabled = isSeen }
         let size = min(1, max(0.2, (away - Self.near) / (Self.clear - Self.near)))
         if abs(sign.scale.x - size) > 0.01 { sign.scale = .init(repeating: size); tip.scale = sign.scale }
-        if let label, label.isEnabled {
-            let size = stage.labelSize(at: top)
-            if abs(label.scale.x - size) > 0.02 {
-                label.scale = .init(repeating: size)
-                label.position.y = 0.12 + 0.045 * size
-            }
-        }
+        sizeLabel()
         let t = Float(stage.time - landed)
         if isFalling, t >= 0.3 {
             isFalling = false
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
         if t < 0.9 { upper.position.y = Self.drop(t) } else if upper.position.y != 0 { upper.position.y = 0 }
+    }
+
+    private func sizeLabel() {
+        guard let label, label.isEnabled else { return }
+        let size = stage.labelSize(at: top)
+        guard abs(label.scale.x - size) > 0.02 || label.position.y == 0 else { return }
+        label.scale = .init(repeating: size)
+        label.position.y = 0.12 + 0.045 * size
     }
 
     /// Metres above its place, `t` seconds into the fall: down in 0.3 s, then one small bounce.
@@ -428,9 +430,10 @@ final class TestPin {
         case .missing: return
         }
         guard let made = ARLabel(content: content, colors: colors).entity(height: 0.07) else { return }
-        made.position = [0, 0.165, 0.01]
+        made.position.z = 0.01
         sign.addChild(made)
         label = made
+        sizeLabel() // Now, or it's drawn once at the wrong size.
     }
 
     func remove() { base.removeFromParent() }
